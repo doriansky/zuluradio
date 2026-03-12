@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZuluRadio — Live Vinyl Streams</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+
+<style>
+  :root {
+    --cream: #f5f0e8;
+    --warm-white: #faf7f2;
+    --black: #1a1510;
+    --deep-brown: #2c2018;
+    --amber: #c8772a;
+    --amber-light: #e8943a;
+    --amber-dim: #8a4f1a;
+    --groove: #4a3728;
+    --vinyl: #0d0b09;
+    --red: #c0392b;
+    --green: #27ae60;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--black);
+    color: var(--cream);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px 36px;
+    border-bottom: 1px solid #2a2018;
+    background: linear-gradient(180deg, #0f0c09 0%, transparent 100%);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.7rem;
+    letter-spacing: 0.12em;
+    color: var(--amber);
+    text-shadow: 0 0 30px rgba(200,119,42,0.4);
+  }
+
+  .logo span {
+    color: var(--cream);
+    font-style: italic;
+  }
+
+  .tagline {
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: #7a6a55;
+    text-transform: uppercase;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--red);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+
+  .live-badge.visible { opacity: 1; }
+
+  .live-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--red);
+    animation: pulse 1.4s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    min-height: calc(100vh - 65px);
+  }
+
+  /* ── LEFT PANEL ── */
+  .stage {
+    padding: 40px 48px;
+    border-right: 1px solid #2a2018;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  /* ── VINYL RECORD ── */
+  .record-container {
+    position: relative;
+    width: 300px;
+    height: 300px;
+  }
+
+  .record {
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%,
+      #1a1510 0%,
+      #0f0c09 15%,
+      #1a1510 16%,
+      #0a0806 17%,
+      #1c1812 30%,
+      #0d0b09 31%,
+      #1a1610 45%,
+      #0c0a07 46%,
+      #1a1510 55%,
+      #0a0806 56%,
+      #1c1812 70%,
+      #0d0b09 71%,
+      #1a1610 85%,
+      #0c0a07 86%,
+      #1a1510 100%
+    );
+    box-shadow:
+      0 0 0 2px #2a2018,
+      0 4px 40px rgba(0,0,0,0.8),
+      inset 0 0 60px rgba(200,119,42,0.03);
+    position: relative;
+    transition: animation 0.3s;
+  }
+
+  .record.spinning {
+    animation: spin 2.2s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Label */
+  .record::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--amber-dim) 0%, #5c3a1a 60%, #3a2410 100%);
+    border: 2px solid #7a5020;
+  }
+
+  /* Spindle hole */
+  .record-hole {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--black);
+    border: 1px solid #3a2a18;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Tonearm */
+  .tonearm {
+    position: absolute;
+    top: 20px;
+    right: -10px;
+    width: 120px;
+    height: 8px;
+    background: linear-gradient(90deg, #8a7060, #c0a080, #8a7060);
+    border-radius: 4px;
+    transform-origin: right center;
+    transform: rotate(-28deg);
+    transition: transform 1.2s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+
+  .tonearm.playing {
+    transform: rotate(-18deg);
+  }
+
+  .tonearm::after {
+    content: '';
+    position: absolute;
+    left: -6px; top: -3px;
+    width: 10px; height: 14px;
+    background: #6a5040;
+    border-radius: 2px 2px 4px 4px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  /* ── VU METER ── */
+  .vu-meter {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 48px;
+    padding: 0 8px;
+  }
+
+  .vu-bar {
+    width: 6px;
+    background: var(--groove);
+    border-radius: 2px 2px 0 0;
+    transition: height 0.08s ease-out, background 0.1s;
+    min-height: 4px;
+  }
+
+  .vu-bar.active { background: var(--amber); }
+  .vu-bar.hot { background: var(--red); }
+
+  /* ── TRACK INFO ── */
+  .track-info {
+    text-align: center;
+  }
+
+  .track-info .now-playing {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 6px;
+  }
+
+  .track-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--cream);
+    font-style: italic;
+    margin-bottom: 4px;
+  }
+
+  .track-artist {
+    font-size: 0.75rem;
+    color: #7a6a55;
+    letter-spacing: 0.15em;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .mode-tabs {
+    display: flex;
+    gap: 0;
+    border: 1px solid #2a2018;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .mode-tab {
+    padding: 8px 24px;
+    background: none;
+    border: none;
+    color: #7a6a55;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mode-tab.active {
+    background: var(--amber);
+    color: var(--black);
+  }
+
+  .mode-tab:hover:not(.active) {
+    background: #2a2018;
+    color: var(--cream);
+  }
+
+  /* BROADCAST PANEL */
+  .panel {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .panel.visible { display: flex; }
+
+  .session-id-box {
+    background: #0f0c09;
+    border: 1px solid #3a2a18;
+    border-radius: 4px;
+    padding: 12px 16px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .session-id-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: #7a6a55;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .session-id-value {
+    font-size: 0.8rem;
+    color: var(--amber);
+    letter-spacing: 0.1em;
+    word-break: break-all;
+    flex: 1;
+    text-align: center;
+  }
+
+  .copy-btn {
+    background: none;
+    border: 1px solid #3a2a18;
+    color: #7a6a55;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 2px;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+  .connect-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .text-input {
+    flex: 1;
+    background: #0f0c09;
+    border: 1px solid #3a2a18;
+    border-radius: 4px;
+    padding: 10px 14px;
+    color: var(--cream);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .text-input:focus { border-color: var(--amber); }
+  .text-input::placeholder { color: #4a3a2a; }
+
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--amber);
+    color: var(--black);
+  }
+
+  .btn-primary:hover { background: var(--amber-light); }
+
+  .btn-danger {
+    background: var(--red);
+    color: white;
+  }
+
+  .btn-danger:hover { background: #e74c3c; }
+
+  .btn-secondary {
+    background: #2a2018;
+    color: var(--cream);
+    border: 1px solid #3a2a18;
+  }
+
+  .btn-secondary:hover { background: #3a3028; }
+
+  .status-msg {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: #7a6a55;
+    text-align: center;
+  }
+
+  .status-msg.ok { color: var(--green); }
+  .status-msg.err { color: var(--red); }
+
+  /* ── DEVICE SELECTOR ── */
+  /* ── TRACK LABEL INPUT ── */
+  .track-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  /* ── LISTENER COUNT ── */
+  .listener-count {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: #7a6a55;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .listener-count span { color: var(--amber); font-size: 0.9rem; }
+
+  /* ── RIGHT PANEL: CHAT ── */
+  .chat-panel {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 65px);
+    position: sticky;
+    top: 65px;
+  }
+
+  .chat-header {
+    padding: 20px 24px 14px;
+    border-bottom: 1px solid #2a2018;
+    background: #0f0c09;
+  }
+
+  .chat-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--cream);
+    margin-bottom: 2px;
+  }
+
+  .chat-sub {
+    font-size: 0.58rem;
+    letter-spacing: 0.2em;
+    color: #4a3a2a;
+    text-transform: uppercase;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: #2a2018; border-radius: 2px; }
+
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: msgIn 0.25s ease-out;
+  }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .msg-name {
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    font-weight: 500;
+    color: var(--amber);
+  }
+
+  .msg-time {
+    font-size: 0.58rem;
+    color: #4a3a2a;
+    letter-spacing: 0.05em;
+  }
+
+  .msg-body {
+    font-size: 0.78rem;
+    color: #c8b898;
+    line-height: 1.5;
+    padding-left: 2px;
+    word-break: break-word;
+  }
+
+  .msg.system .msg-body {
+    color: #5a4a3a;
+    font-style: italic;
+    font-size: 0.7rem;
+  }
+
+  .chat-footer {
+    padding: 14px 20px;
+    border-top: 1px solid #2a2018;
+    background: #0f0c09;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .nickname-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nickname-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #5a4a3a;
+    white-space: nowrap;
+  }
+
+  .nickname-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #3a2a18;
+    color: var(--amber);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    padding: 2px 4px;
+    outline: none;
+  }
+
+  .nickname-input:focus { border-bottom-color: var(--amber); }
+
+  .message-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .message-input {
+    flex: 1;
+    background: #0d0b09;
+    border: 1px solid #2a2018;
+    border-radius: 3px;
+    padding: 9px 12px;
+    color: var(--cream);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: none;
+    height: 38px;
+  }
+
+  .message-input:focus { border-color: var(--amber); }
+
+  .send-btn {
+    background: var(--amber);
+    border: none;
+    border-radius: 3px;
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .send-btn:hover { background: var(--amber-light); }
+
+  .send-btn svg { width: 16px; height: 16px; }
+
+  /* ── AUDIO ELEMENT ── */
+  audio { display: none; }
+
+  /* ── VOLUME SLIDER ── */
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .vol-icon { color: #7a6a55; font-size: 0.9rem; }
+
+  input[type=range] {
+    flex: 1;
+    appearance: none;
+    height: 3px;
+    background: #2a2018;
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--amber);
+    cursor: pointer;
+    border: 2px solid var(--black);
+    box-shadow: 0 0 6px rgba(200,119,42,0.5);
+  }
+
+  /* ── PAGE NAV ── */
+  .page-nav {
+    display: flex;
+    gap: 2px;
+    background: #0f0c09;
+    border: 1px solid var(--amber-dim);
+    border-radius: 5px;
+    padding: 3px;
+  }
+
+  .page-nav-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 18px;
+    border: none;
+    border-radius: 3px;
+    background: none;
+    color: #7a6a55;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .page-nav-btn.active {
+    background: var(--amber);
+    color: var(--black);
+  }
+
+  .page-nav-btn:hover:not(.active) {
+    background: #2a2018;
+    color: var(--cream);
+  }
+
+  /* ── ARCHIVE PAGE ── */
+  .archive-page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 48px 40px;
+  }
+
+  .archive-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #2a2018;
+  }
+
+  .archive-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--cream);
+    margin-bottom: 6px;
+  }
+
+  .archive-sub {
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    color: #5a4a3a;
+    text-transform: uppercase;
+  }
+
+  .archive-count-badge {
+    background: #1a1510;
+    border: 1px solid #2a2018;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: #7a6a55;
+    text-transform: uppercase;
+  }
+
+  .archive-count-badge span { color: var(--amber); }
+
+  /* Record session bar */
+  .record-session-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #0f0c09;
+    border: 1px solid #3a2a18;
+    border-radius: 6px;
+    padding: 14px 20px;
+    margin-bottom: 28px;
+  }
+
+  .rec-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #3a2a18;
+    transition: background 0.3s;
+  }
+
+  .rec-dot.recording {
+    background: var(--red);
+    animation: pulse 1s infinite;
+  }
+
+  /* Empty state */
+  .archive-empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: #5a4a3a;
+    font-size: 0.82rem;
+    line-height: 2;
+    letter-spacing: 0.05em;
+  }
+
+  .archive-empty-icon { margin-bottom: 16px; }
+
+  .archive-empty-hint {
+    font-size: 0.68rem;
+    color: #3a2a18;
+    max-width: 360px;
+    margin: 0 auto;
+    line-height: 1.8;
+  }
+
+  /* Recordings grid */
+  .recordings-grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .recording-card {
+    background: #0f0c09;
+    border: 1px solid #2a2018;
+    border-radius: 6px;
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 20px;
+    transition: border-color 0.2s;
+    animation: msgIn 0.3s ease-out;
+  }
+
+  .recording-card:hover { border-color: #3a2a18; }
+
+  .rec-card-icon {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #2a1808, #1a1008);
+    border: 1px solid #3a2018;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--amber-dim);
+  }
+
+  .rec-card-info { min-width: 0; }
+
+  .rec-card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--cream);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rec-card-meta {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .rec-card-meta span {
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    color: #5a4a3a;
+    text-transform: uppercase;
+  }
+
+  .rec-card-meta .meta-val { color: #8a7a65; }
+
+  .rec-card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  .rec-mini-player {
+    width: 220px;
+  }
+
+  audio.rec-audio {
+    display: block;
+    width: 100%;
+    height: 28px;
+    accent-color: var(--amber);
+    filter: sepia(30%);
+  }
+
+  .rec-action-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-icon {
+    background: #1a1510;
+    border: 1px solid #2a2018;
+    border-radius: 3px;
+    color: #7a6a55;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: inline-block;
+  }
+
+  .btn-icon:hover { border-color: var(--amber); color: var(--amber); }
+  .btn-icon.danger:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; }
+    .chat-panel { height: 60vh; position: static; }
+    .stage { padding: 24px 20px; }
+    header { padding: 14px 20px; }
+    .recording-card { grid-template-columns: 1fr; }
+    .rec-mini-player { width: 100%; }
+    .archive-header { flex-direction: column; gap: 16px; }
+    .archive-page { padding: 24px 20px; }
+    .page-nav { order: 3; width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Zulu<span>Radio</span></div>
+    <div class="tagline">Live Vinyl Broadcasts</div>
+  </div>
+  <nav class="page-nav">
+    <button class="page-nav-btn active" id="navLive" onclick="showPage('live')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+      Live
+    </button>
+    <button class="page-nav-btn" id="navArchive" onclick="showPage('archive')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+      Archive
+    </button>
+  </nav>
+  <div style="display:flex;align-items:center;gap:20px;">
+    <div class="live-badge" id="liveBadge">
+      <div class="live-dot"></div>
+      ON AIR
+    </div>
+    <div class="listener-count">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span id="listenerNum">0</span> listening
+    </div>
+  </div>
+</header>
+
+<!-- PAGE: LIVE -->
+<div id="pageLive">
+<div class="main">
+  <!-- STAGE -->
+  <div class="stage">
+
+    <div class="record-container">
+      <div class="record" id="record">
+        <div class="record-hole"></div>
+      </div>
+      <div class="tonearm" id="tonearm"></div>
+    </div>
+
+    <!-- VU Meter -->
+    <div class="vu-meter" id="vuMeter">
+      <!-- bars injected by JS -->
+    </div>
+
+    <!-- Track Info -->
+    <div class="track-info">
+      <div class="now-playing" id="nowPlayingLabel" style="opacity:0">Now Playing</div>
+      <div class="track-title" id="trackTitle">—</div>
+      <div class="track-artist" id="trackArtist">Drop a needle to begin</div>
+    </div>
+
+    <!-- Volume (listener) -->
+    <div class="volume-row" id="volumeRow" style="display:none; max-width:320px;">
+      <span class="vol-icon">🔈</span>
+      <input type="range" id="volumeSlider" min="0" max="1" step="0.02" value="0.8">
+      <span class="vol-icon">🔊</span>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="controls">
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tabBroadcast" onclick="switchMode('broadcast')">Broadcast</button>
+        <button class="mode-tab" id="tabListen" onclick="switchMode('listen')">Listen</button>
+      </div>
+
+      <!-- BROADCAST PANEL -->
+      <div class="panel visible" id="broadcastPanel">
+        <div class="track-inputs">
+          <input class="text-input" id="inputTitle" placeholder="Track title…" oninput="updateTrackInfo()">
+          <input class="text-input" id="inputArtist" placeholder="Artist…" oninput="updateTrackInfo()">
+        </div>
+
+        <div class="session-id-box" id="sessionBox" style="display:none">
+          <span class="session-id-label">Session ID</span>
+          <span class="session-id-value" id="sessionIdDisplay">—</span>
+          <button class="copy-btn" onclick="copySessionId()">Copy</button>
+        </div>
+
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="broadcastBtn" onclick="startBroadcast()">Go Live</button>
+          <button class="btn btn-danger" id="stopBtn" onclick="stopBroadcast()" style="display:none">Stop</button>
+        </div>
+
+        <div class="status-msg" id="broadcastStatus">Ready to go live.</div>
+      </div>
+
+      <!-- LISTEN PANEL -->
+      <div class="panel" id="listenPanel">
+        <div class="connect-row">
+          <input class="text-input" id="sessionIdInput" placeholder="Enter Session ID…">
+          <button class="btn btn-primary" onclick="joinSession()">Connect</button>
+        </div>
+        <div class="status-msg" id="listenStatus">Enter a session ID to tune in.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CHAT PANEL -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <h2>The Listening Room</h2>
+      <div class="chat-sub">Live chat — no login required</div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <div class="msg system">
+        <div class="msg-body">Welcome to ZuluRadio. The chat is shared across all listeners. Be kind. 🎶</div>
+      </div>
+    </div>
+
+    <div class="chat-footer">
+      <div class="nickname-row">
+        <span class="nickname-label">You are</span>
+        <input class="nickname-input" id="nicknameInput" placeholder="your name…" maxlength="20">
+      </div>
+      <div class="message-row">
+        <input class="message-input" id="messageInput" placeholder="Say something…" maxlength="280" onkeydown="handleMsgKey(event)">
+        <button class="send-btn" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div><!-- /.main -->
+</div><!-- /#pageLive -->
+
+<!-- PAGE: ARCHIVE -->
+<div id="pageArchive" style="display:none;">
+  <div class="archive-page">
+    <div class="archive-header">
+      <div>
+        <h1 class="archive-title">The Vault</h1>
+        <p class="archive-sub">Recorded sessions — saved in your browser, downloadable anytime</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="archive-count-badge"><span id="archiveCount">0</span> recordings</span>
+        <button class="btn btn-secondary" onclick="clearAllRecordings()" style="font-size:0.62rem;">Clear All</button>
+      </div>
+    </div>
+
+    <!-- Record controls (only visible when broadcasting) -->
+    <div class="record-session-bar" id="recordSessionBar" style="display:none;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="rec-dot" id="recDot"></div>
+        <span id="recStatus" style="font-size:0.7rem;letter-spacing:0.1em;color:#7a6a55;">Not recording</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-danger" id="recStartBtn" onclick="startRecording()" style="font-size:0.65rem;padding:7px 16px;">⏺ Record Session</button>
+        <button class="btn btn-secondary" id="recStopBtn" onclick="stopRecording()" style="display:none;font-size:0.65rem;padding:7px 16px;">⏹ Stop & Save</button>
+      </div>
+    </div>
+
+    <div class="archive-empty" id="archiveEmpty">
+      <div class="archive-empty-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <p>No recordings yet.</p>
+      <p class="archive-empty-hint">Start a broadcast, switch to Archive, and hit <em>Record Session</em> to capture it.</p>
+    </div>
+
+    <div class="recordings-grid" id="recordingsGrid"></div>
+  </div>
+</div>
+
+<audio id="remoteAudio" autoplay></audio>
+
+<script>
+// ── VU METER SETUP ──
+const vuMeter = document.getElementById('vuMeter');
+const NUM_BARS = 20;
+for (let i = 0; i < NUM_BARS; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'vu-bar';
+  bar.style.height = '4px';
+  vuMeter.appendChild(bar);
+}
+
+// ── RANDOM NICKNAME ──
+const adjectives = ['Velvet','Dusty','Groovy','Mellow','Jazzy','Soulful','Warm','Crisp','Deep','Funky'];
+const nouns = ['Needle','Groove','Platter','Wax','Treble','Bassline','Echo','Fade','Pitch','Tone'];
+function randomNick() {
+  return adjectives[Math.floor(Math.random()*adjectives.length)] + nouns[Math.floor(Math.random()*nouns.length)];
+}
+const nicknameInput = document.getElementById('nicknameInput');
+nicknameInput.value = randomNick();
+
+// ── GUN.JS REALTIME CHAT ──
+// Using a public Gun relay for P2P sync
+const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']);
+const chatRoom = gun.get('zuluradio-chat-v1');
+
+// Track seen messages to avoid duplicates
+const seenMessages = new Set();
+
+chatRoom.map().on(function(data, key) {
+  if (!data || !data.text || seenMessages.has(key)) return;
+  seenMessages.add(key);
+  appendMessage(data.name, data.text, data.time, false);
+});
+
+function sendMessage() {
+  const text = document.getElementById('messageInput').value.trim();
+  const name = nicknameInput.value.trim() || 'Anonymous';
+  if (!text) return;
+
+  const key = Date.now() + '_' + Math.random().toString(36).slice(2,7);
+  const msg = { name, text, time: Date.now() };
+  chatRoom.get(key).put(msg);
+
+  document.getElementById('messageInput').value = '';
+}
+
+function handleMsgKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function appendMessage(name, text, ts, isSystem) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = isSystem ? 'msg system' : 'msg';
+
+  const time = ts ? new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+
+  if (isSystem) {
+    div.innerHTML = `<div class="msg-body">${escHtml(text)}</div>`;
+  } else {
+    div.innerHTML = `
+      <div class="msg-header">
+        <span class="msg-name">${escHtml(name)}</span>
+        <span class="msg-time">${time}</span>
+      </div>
+      <div class="msg-body">${escHtml(text)}</div>
+    `;
+  }
+
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── PEERJS BROADCAST ──
+let peer = null;
+let localStream = null;
+let connections = [];
+let audioContext = null;
+let analyser = null;
+let animFrame = null;
+let isBroadcasting = false;
+let listenerCount = 0;
+
+function generateShortId() {
+  return 'zr-' + Math.random().toString(36).slice(2,8).toUpperCase();
+}
+
+// ── DEVICE SCANNER ──
+// (removed — OS default audio input is used automatically)
+
+async function startBroadcast() {
+  try {
+    document.getElementById('broadcastStatus').textContent = 'Requesting audio input…';
+    document.getElementById('broadcastStatus').className = 'status-msg';
+
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        sampleRate: 44100,
+      },
+      video: false
+    });
+
+    const sessionId = generateShortId();
+
+    // Setup peer
+    peer = new Peer(sessionId, {
+      host: '0.peerjs.com',
+      port: 443,
+      secure: true,
+      path: '/'
+    });
+
+    peer.on('open', (id) => {
+      isBroadcasting = true;
+      document.getElementById('sessionIdDisplay').textContent = id;
+      document.getElementById('sessionBox').style.display = 'flex';
+      document.getElementById('broadcastBtn').style.display = 'none';
+      document.getElementById('stopBtn').style.display = '';
+      document.getElementById('broadcastStatus').textContent = 'Broadcasting live. Share your Session ID!';
+      document.getElementById('broadcastStatus').className = 'status-msg ok';
+      document.getElementById('liveBadge').classList.add('visible');
+      document.getElementById('record').classList.add('spinning');
+      document.getElementById('tonearm').classList.add('playing');
+      document.getElementById('nowPlayingLabel').style.opacity = '1';
+
+      // Setup VU analyser
+      audioContext = new AudioContext();
+      const source = audioContext.createMediaStreamSource(localStream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 64;
+      source.connect(analyser);
+      drawVU();
+
+      // Post system message to chat
+      postSystemChatMsg(`🎙️ Broadcaster went live! Session: ${id}`);
+    });
+
+    peer.on('call', (call) => {
+      call.answer(localStream);
+      connections.push(call);
+      listenerCount++;
+      updateListenerCount();
+
+      call.on('close', () => {
+        connections = connections.filter(c => c !== call);
+        listenerCount = Math.max(0, listenerCount - 1);
+        updateListenerCount();
+      });
+
+      postSystemChatMsg(`👂 A listener joined!`);
+    });
+
+    peer.on('error', (err) => {
+      document.getElementById('broadcastStatus').textContent = 'Error: ' + err.type;
+      document.getElementById('broadcastStatus').className = 'status-msg err';
+    });
+
+  } catch (err) {
+    document.getElementById('broadcastStatus').textContent = 'Could not access microphone: ' + err.message;
+    document.getElementById('broadcastStatus').className = 'status-msg err';
+  }
+}
+
+function stopBroadcast() {
+  if (localStream) localStream.getTracks().forEach(t => t.stop());
+  if (peer) peer.destroy();
+  if (audioContext) audioContext.close();
+  if (animFrame) cancelAnimationFrame(animFrame);
+
+  isBroadcasting = false;
+  peer = null;
+  localStream = null;
+  connections = [];
+  listenerCount = 0;
+  updateListenerCount();
+
+  document.getElementById('broadcastBtn').style.display = '';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('sessionBox').style.display = 'none';
+  document.getElementById('broadcastStatus').textContent = 'Broadcast ended.';
+  document.getElementById('broadcastStatus').className = 'status-msg';
+  document.getElementById('liveBadge').classList.remove('visible');
+  document.getElementById('record').classList.remove('spinning');
+  document.getElementById('tonearm').classList.remove('playing');
+  document.getElementById('nowPlayingLabel').style.opacity = '0';
+
+  resetVU();
+  postSystemChatMsg('📴 Broadcast ended.');
+}
+
+// ── LISTEN ──
+let listenerPeer = null;
+
+function joinSession() {
+  const sessionId = document.getElementById('sessionIdInput').value.trim().toUpperCase();
+  if (!sessionId) return;
+
+  document.getElementById('listenStatus').textContent = 'Connecting…';
+  document.getElementById('listenStatus').className = 'status-msg';
+
+  listenerPeer = new Peer({
+    host: '0.peerjs.com',
+    port: 443,
+    secure: true,
+    path: '/'
+  });
+
+  listenerPeer.on('open', () => {
+    const call = listenerPeer.call(sessionId, getDummyStream());
+
+    call.on('stream', (remoteStream) => {
+      const audio = document.getElementById('remoteAudio');
+      audio.srcObject = remoteStream;
+      audio.volume = parseFloat(document.getElementById('volumeSlider').value);
+      audio.play();
+
+      // VU from remote
+      audioContext = new AudioContext();
+      const source = audioContext.createMediaStreamSource(remoteStream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 64;
+      source.connect(analyser);
+      drawVU();
+
+      document.getElementById('listenStatus').textContent = '✓ Connected — now listening!';
+      document.getElementById('listenStatus').className = 'status-msg ok';
+      document.getElementById('liveBadge').classList.add('visible');
+      document.getElementById('record').classList.add('spinning');
+      document.getElementById('tonearm').classList.add('playing');
+      document.getElementById('volumeRow').style.display = 'flex';
+      document.getElementById('nowPlayingLabel').style.opacity = '1';
+
+      listenerCount++;
+      updateListenerCount();
+    });
+
+    call.on('error', () => {
+      document.getElementById('listenStatus').textContent = 'Connection failed. Check the Session ID.';
+      document.getElementById('listenStatus').className = 'status-msg err';
+    });
+
+    call.on('close', () => {
+      document.getElementById('listenStatus').textContent = 'Stream ended.';
+      document.getElementById('listenStatus').className = 'status-msg';
+      document.getElementById('record').classList.remove('spinning');
+      document.getElementById('tonearm').classList.remove('playing');
+      document.getElementById('liveBadge').classList.remove('visible');
+      resetVU();
+    });
+  });
+
+  listenerPeer.on('error', (err) => {
+    document.getElementById('listenStatus').textContent = 'Could not connect: ' + err.type;
+    document.getElementById('listenStatus').className = 'status-msg err';
+  });
+}
+
+// PeerJS requires an outgoing stream even for listeners
+function getDummyStream() {
+  const ctx = new AudioContext();
+  const dest = ctx.createMediaStreamDestination();
+  return dest.stream;
+}
+
+// ── VU METER ANIMATION ──
+function drawVU() {
+  if (!analyser) return;
+  const bars = document.querySelectorAll('.vu-bar');
+  const data = new Uint8Array(analyser.frequencyBinCount);
+
+  function loop() {
+    analyser.getByteFrequencyData(data);
+    const avg = data.reduce((a,b) => a+b, 0) / data.length;
+    const normalized = avg / 255;
+
+    bars.forEach((bar, i) => {
+      // Distribute: low bars more likely to be active
+      const threshold = (i / NUM_BARS);
+      const active = normalized > threshold * 0.7;
+      const h = active ? Math.max(4, Math.random() * 48 * normalized + 4) : 4;
+      bar.style.height = h + 'px';
+      bar.className = 'vu-bar' + (active ? (h > 38 ? ' hot' : ' active') : '');
+    });
+
+    animFrame = requestAnimationFrame(loop);
+  }
+
+  loop();
+}
+
+function resetVU() {
+  if (animFrame) cancelAnimationFrame(animFrame);
+  document.querySelectorAll('.vu-bar').forEach(b => {
+    b.style.height = '4px';
+    b.className = 'vu-bar';
+  });
+}
+
+// ── TRACK INFO ──
+function updateTrackInfo() {
+  const title = document.getElementById('inputTitle').value.trim() || '—';
+  const artist = document.getElementById('inputArtist').value.trim() || 'Drop a needle to begin';
+  document.getElementById('trackTitle').textContent = title;
+  document.getElementById('trackArtist').textContent = artist;
+}
+
+// ── VOLUME ──
+document.getElementById('volumeSlider').addEventListener('input', function() {
+  document.getElementById('remoteAudio').volume = parseFloat(this.value);
+});
+
+// ── LISTENER COUNT ──
+function updateListenerCount() {
+  document.getElementById('listenerNum').textContent = listenerCount;
+}
+
+// ── MODE SWITCH ──
+function switchMode(mode) {
+  document.getElementById('tabBroadcast').classList.toggle('active', mode === 'broadcast');
+  document.getElementById('tabListen').classList.toggle('active', mode === 'listen');
+  document.getElementById('broadcastPanel').classList.toggle('visible', mode === 'broadcast');
+  document.getElementById('listenPanel').classList.toggle('visible', mode === 'listen');
+}
+
+// ── COPY SESSION ID ──
+function copySessionId() {
+  const id = document.getElementById('sessionIdDisplay').textContent;
+  navigator.clipboard.writeText(id).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+// ── SYSTEM CHAT MSG ──
+function postSystemChatMsg(text) {
+  const key = 'sys_' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
+  chatRoom.get(key).put({ name: '__system__', text, time: Date.now(), sys: true });
+}
+
+
+// ── PAGE NAVIGATION ──
+function showPage(page) {
+  document.getElementById('pageLive').style.display = page === 'live' ? '' : 'none';
+  document.getElementById('pageArchive').style.display = page === 'archive' ? '' : 'none';
+  document.getElementById('navLive').classList.toggle('active', page === 'live');
+  document.getElementById('navArchive').classList.toggle('active', page === 'archive');
+  if (page === 'archive') renderArchive();
+}
+
+// ── RECORDING ──
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordingStartTime = null;
+
+function startRecording() {
+  if (!localStream) return;
+  recordedChunks = [];
+  recordingStartTime = Date.now();
+
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus'
+    : MediaRecorder.isTypeSupported('audio/ogg')
+    ? 'audio/ogg'
+    : 'audio/webm';
+
+  mediaRecorder = new MediaRecorder(localStream, { mimeType });
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = () => saveRecording(mimeType);
+
+  mediaRecorder.start(1000);
+
+  document.getElementById('recDot').classList.add('recording');
+  document.getElementById('recStatus').textContent = 'Recording in progress…';
+  document.getElementById('recStatus').style.color = 'var(--red)';
+  document.getElementById('recStartBtn').style.display = 'none';
+  document.getElementById('recStopBtn').style.display = '';
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  document.getElementById('recDot').classList.remove('recording');
+  document.getElementById('recStatus').textContent = 'Saving…';
+  document.getElementById('recStatus').style.color = '#7a6a55';
+  document.getElementById('recStartBtn').style.display = '';
+  document.getElementById('recStopBtn').style.display = 'none';
+}
+
+function saveRecording(mimeType) {
+  const blob = new Blob(recordedChunks, { type: mimeType });
+  const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
+  const url = URL.createObjectURL(blob);
+  const duration = Math.round((Date.now() - recordingStartTime) / 1000);
+  const title = document.getElementById('inputTitle').value.trim() || 'Untitled Session';
+  const artist = document.getElementById('inputArtist').value.trim() || 'Unknown Artist';
+
+  const rec = {
+    id: Date.now(),
+    title,
+    artist,
+    date: new Date().toISOString(),
+    duration,
+    ext,
+    mimeType,
+    size: blob.size,
+  };
+
+  // Store metadata in localStorage, blob as object URL (session only)
+  const stored = JSON.parse(localStorage.getItem('zuluradio-recordings') || '[]');
+  stored.unshift(rec);
+  localStorage.setItem('zuluradio-recordings', JSON.stringify(stored));
+
+  // Store blob URL temporarily (object URLs are session-scoped)
+  if (!window._recBlobs) window._recBlobs = {};
+  window._recBlobs[rec.id] = { url, blob, ext };
+
+  document.getElementById('recStatus').textContent = 'Saved!';
+  setTimeout(() => {
+    document.getElementById('recStatus').textContent = 'Not recording';
+    document.getElementById('recStatus').style.color = '#7a6a55';
+  }, 2000);
+
+  renderArchive();
+}
+
+// ── RENDER ARCHIVE ──
+function renderArchive() {
+  const stored = JSON.parse(localStorage.getItem('zuluradio-recordings') || '[]');
+  const grid = document.getElementById('recordingsGrid');
+  const empty = document.getElementById('archiveEmpty');
+  const countEl = document.getElementById('archiveCount');
+
+  countEl.textContent = stored.length;
+
+  // Show/hide record bar based on broadcast state
+  document.getElementById('recordSessionBar').style.display = isBroadcasting ? 'flex' : 'none';
+
+  if (stored.length === 0) {
+    empty.style.display = '';
+    grid.innerHTML = '';
+    return;
+  }
+
+  empty.style.display = 'none';
+  grid.innerHTML = '';
+
+  stored.forEach(rec => {
+    const blobData = window._recBlobs && window._recBlobs[rec.id];
+    const audioUrl = blobData ? blobData.url : null;
+    const formattedDate = new Date(rec.date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+    const formattedDur = formatDuration(rec.duration);
+    const formattedSize = formatSize(rec.size);
+
+    const card = document.createElement('div');
+    card.className = 'recording-card';
+    card.innerHTML = `
+      <div class="rec-card-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div class="rec-card-info">
+        <div class="rec-card-title">${escHtml(rec.title)}</div>
+        <div class="rec-card-meta">
+          <span>${escHtml(rec.artist)}</span>
+          <span>·</span>
+          <span class="meta-val">${formattedDate}</span>
+          <span>·</span>
+          <span class="meta-val">${formattedDur}</span>
+          <span>·</span>
+          <span class="meta-val">${formattedSize}</span>
+        </div>
+      </div>
+      <div class="rec-card-actions">
+        <div class="rec-mini-player">
+          ${audioUrl
+            ? `<audio class="rec-audio" controls src="${audioUrl}"></audio>`
+            : `<span style="font-size:0.62rem;color:#3a2a18;letter-spacing:0.1em;">Audio unavailable after page reload.<br>Download was saved — re-record to play again.</span>`
+          }
+        </div>
+        <div class="rec-action-btns">
+          ${audioUrl
+            ? `<a class="btn-icon" href="${audioUrl}" download="zuluradio-${sanitizeFilename(rec.title)}-${rec.id}.${blobData.ext}">↓ Download</a>`
+            : ''
+          }
+          <button class="btn-icon danger" onclick="deleteRecording(${rec.id})">✕ Delete</button>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function deleteRecording(id) {
+  let stored = JSON.parse(localStorage.getItem('zuluradio-recordings') || '[]');
+  stored = stored.filter(r => r.id !== id);
+  localStorage.setItem('zuluradio-recordings', JSON.stringify(stored));
+  if (window._recBlobs && window._recBlobs[id]) {
+    URL.revokeObjectURL(window._recBlobs[id].url);
+    delete window._recBlobs[id];
+  }
+  renderArchive();
+}
+
+function clearAllRecordings() {
+  if (!confirm('Delete all recordings? This cannot be undone.')) return;
+  localStorage.removeItem('zuluradio-recordings');
+  if (window._recBlobs) {
+    Object.values(window._recBlobs).forEach(b => URL.revokeObjectURL(b.url));
+    window._recBlobs = {};
+  }
+  renderArchive();
+}
+
+function formatDuration(s) {
+  const m = Math.floor(s / 60), sec = s % 60;
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(0) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+function sanitizeFilename(s) {
+  return s.replace(/[^a-z0-9]/gi, '-').toLowerCase().slice(0, 40);
+}
+
+// Init archive count on load
+(function() {
+  const stored = JSON.parse(localStorage.getItem('zuluradio-recordings') || '[]');
+  document.getElementById('archiveCount').textContent = stored.length;
+})();
+</script>
+</body>
+</html>
