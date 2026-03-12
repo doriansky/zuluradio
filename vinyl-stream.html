@@ -624,6 +624,62 @@
 
   .send-btn svg { width: 16px; height: 16px; }
 
+  .sticker-btn {
+    background: transparent;
+    border: 1px solid #2a2018;
+    border-radius: 3px;
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    transition: border-color 0.2s, background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .sticker-btn:hover { border-color: var(--amber); background: #1a1208; }
+  .sticker-btn.active { border-color: var(--amber); background: #1a1208; }
+
+  .sticker-picker {
+    padding: 10px 14px;
+    border-top: 1px solid #2a2018;
+    background: #0f0c09;
+  }
+
+  .sticker-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .sticker-grid button {
+    background: #1a1208;
+    border: 1px solid #2a2018;
+    border-radius: 4px;
+    width: 36px;
+    height: 36px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s, transform 0.1s;
+    line-height: 1;
+  }
+
+  .sticker-grid button:hover {
+    border-color: var(--amber);
+    transform: scale(1.15);
+  }
+
+  .msg.sticker .msg-body {
+    font-size: 2rem;
+    line-height: 1.2;
+    padding-left: 0;
+  }
+
   /* ── AUDIO ELEMENT ── */
   audio { display: none; }
 
@@ -1015,6 +1071,30 @@
       </div>
     </div>
 
+    <div class="sticker-picker" id="stickerPicker" style="display:none;">
+      <div class="sticker-grid">
+        <button onclick="sendSticker('🎵')" title="Music note">🎵</button>
+        <button onclick="sendSticker('🎶')" title="Musical notes">🎶</button>
+        <button onclick="sendSticker('🎸')" title="Guitar">🎸</button>
+        <button onclick="sendSticker('🎺')" title="Trumpet">🎺</button>
+        <button onclick="sendSticker('🎷')" title="Saxophone">🎷</button>
+        <button onclick="sendSticker('🥁')" title="Drums">🥁</button>
+        <button onclick="sendSticker('🎹')" title="Piano">🎹</button>
+        <button onclick="sendSticker('🎻')" title="Violin">🎻</button>
+        <button onclick="sendSticker('🎤')" title="Microphone">🎤</button>
+        <button onclick="sendSticker('🎧')" title="Headphones">🎧</button>
+        <button onclick="sendSticker('❤️')" title="Heart">❤️</button>
+        <button onclick="sendSticker('🔥')" title="Fire">🔥</button>
+        <button onclick="sendSticker('👏')" title="Clapping">👏</button>
+        <button onclick="sendSticker('🙌')" title="Hands up">🙌</button>
+        <button onclick="sendSticker('💯')" title="100">💯</button>
+        <button onclick="sendSticker('✨')" title="Sparkles">✨</button>
+        <button onclick="sendSticker('🎉')" title="Party">🎉</button>
+        <button onclick="sendSticker('😍')" title="Love eyes">😍</button>
+        <button onclick="sendSticker('🤘')" title="Rock on">🤘</button>
+        <button onclick="sendSticker('🕺')" title="Dancing">🕺</button>
+      </div>
+    </div>
     <div class="chat-footer">
       <div class="nickname-row">
         <span class="nickname-label">You are</span>
@@ -1022,6 +1102,7 @@
       </div>
       <div class="message-row">
         <input class="message-input" id="messageInput" placeholder="Say something…" maxlength="280" onkeydown="handleMsgKey(event)">
+        <button class="sticker-btn" id="stickerBtn" onclick="toggleStickerPicker()" title="Stickers">🎭</button>
         <button class="send-btn" onclick="sendMessage()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -1103,9 +1184,14 @@ const chatRoom = gun.get('zuluradio-chat-v1');
 const seenMessages = new Set();
 
 chatRoom.map().on(function(data, key) {
-  if (!data || !data.text || seenMessages.has(key)) return;
+  if (!data || seenMessages.has(key)) return;
+  if (!data.text && !data.sticker) return;
   seenMessages.add(key);
-  appendMessage(data.name, data.text, data.time, false);
+  if (data.sticker) {
+    appendSticker(data.name, data.sticker, data.time);
+  } else {
+    appendMessage(data.name, data.text, data.time, data.name === '__system__');
+  }
 });
 
 function sendMessage() {
@@ -1118,6 +1204,37 @@ function sendMessage() {
   chatRoom.get(key).put(msg);
 
   document.getElementById('messageInput').value = '';
+}
+
+function sendSticker(emoji) {
+  const name = nicknameInput.value.trim() || 'Anonymous';
+  const key = Date.now() + '_s_' + Math.random().toString(36).slice(2,7);
+  chatRoom.get(key).put({ name, sticker: emoji, time: Date.now() });
+  toggleStickerPicker(false);
+}
+
+function toggleStickerPicker(forceState) {
+  const picker = document.getElementById('stickerPicker');
+  const btn = document.getElementById('stickerBtn');
+  const open = forceState !== undefined ? forceState : picker.style.display === 'none';
+  picker.style.display = open ? 'block' : 'none';
+  btn.classList.toggle('active', open);
+}
+
+function appendSticker(name, emoji, ts) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg sticker';
+  const time = ts ? new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+  div.innerHTML = `
+    <div class="msg-header">
+      <span class="msg-name">${escHtml(name)}</span>
+      <span class="msg-time">${time}</span>
+    </div>
+    <div class="msg-body">${emoji}</div>
+  `;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
 }
 
 function handleMsgKey(e) {
