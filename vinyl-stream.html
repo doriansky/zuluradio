@@ -631,6 +631,8 @@ const SHOW_HOUR_UTC = 20;
 const EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
                         '❤️','🔥','👏','🙌','💯','✨','🎉','😍','🤘','🕺'];
 const IMAGE_STICKERS = [];
+const ADJECTIVES = ['Velvet','Dusty','Groovy','Midnight','Amber','Cosmic','Hazy','Mellow','Deep','Smoky'];
+const NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','Echo','Spin','Wave'];
 
 // ── STATE ────────────────────────────────────────────────────────
 let isLive = false;
@@ -649,7 +651,7 @@ let recordingStartTime = null;
 let connections = [];
 
 // ── GUN ──────────────────────────────────────────────────────────
-const gun = Gun(['https://gun-us.herokuapp.com/gun', 'https://peer.wallie.io/gun']);
+const gun = Gun();
 
 // ── DOM REFS ─────────────────────────────────────────────────────
 const recordEl      = document.getElementById('record');
@@ -945,8 +947,6 @@ function stopVuMeter() {
 }
 
 // ── CHAT ─────────────────────────────────────────────────────────
-var ADJECTIVES = ['Velvet','Dusty','Groovy','Midnight','Amber','Cosmic','Hazy','Mellow','Deep','Smoky'];
-var NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','Echo','Spin','Wave'];
 
 function initNickname() {
   if (!chatNick.value) {
