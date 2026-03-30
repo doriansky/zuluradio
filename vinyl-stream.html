@@ -628,6 +628,9 @@ const GUN_STATE_KEY = 'zuluradio-state';
 const GUN_CHAT_KEY  = 'zuluradio-chat';
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
+const EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
+                        '❤️','🔥','👏','🙌','💯','✨','🎉','😍','🤘','🕺'];
+const IMAGE_STICKERS = [];
 
 // ── STATE ────────────────────────────────────────────────────────
 let isLive = false;
@@ -646,7 +649,7 @@ let recordingStartTime = null;
 let connections = [];
 
 // ── GUN ──────────────────────────────────────────────────────────
-const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']);
+const gun = Gun(['https://gun-us.herokuapp.com/gun', 'https://peer.wallie.io/gun']);
 
 // ── DOM REFS ─────────────────────────────────────────────────────
 const recordEl      = document.getElementById('record');
@@ -1018,9 +1021,6 @@ function formatTime(ts) {
 }
 
 // ── STICKER PICKER ───────────────────────────────────────────────
-var EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
-                      '❤️','🔥','👏','🙌','💯','✨','🎉','😍','🤘','🕺'];
-var IMAGE_STICKERS = [];
 
 function buildStickerPicker() {
   stickerPicker.innerHTML = '';
