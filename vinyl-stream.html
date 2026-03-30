@@ -246,24 +246,27 @@ header {
 }
 .countdown.hidden { display: none !important; }
 
-/* TECHNICS START BUTTON */
+/* TECHNICS START BUTTON — centered over the record label */
 .start-btn {
-  width: 90px; height: 90px;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 76px; height: 76px;
   border-radius: 50%;
-  border: 3px solid #3a3028;
-  background: radial-gradient(circle at 40% 35%, #2e2820, #1a1510);
+  border: 2px solid #5a3a18;
+  background: radial-gradient(circle at 40% 35%, #3a2410, #1e1208);
   box-shadow:
-    0 6px 16px rgba(0,0,0,0.7),
-    inset 0 1px 3px rgba(255,255,255,0.05),
-    inset 0 -2px 4px rgba(0,0,0,0.5);
-  color: #5a4a3a;
+    0 3px 10px rgba(0,0,0,0.8),
+    inset 0 1px 2px rgba(255,255,255,0.04),
+    inset 0 -1px 3px rgba(0,0,0,0.6);
+  color: #4a3a2a;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.6rem;
+  font-size: 0.52rem;
   font-weight: 500;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   cursor: not-allowed;
-  transition: all 0.2s;
-  position: relative;
+  transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
+  z-index: 10;
 }
 
 .start-btn:not(:disabled) {
@@ -271,37 +274,35 @@ header {
   color: var(--amber);
   cursor: pointer;
   box-shadow:
-    0 6px 16px rgba(0,0,0,0.7),
-    0 0 20px rgba(200,119,42,0.15),
-    inset 0 1px 3px rgba(255,255,255,0.08),
-    inset 0 -2px 4px rgba(0,0,0,0.5);
+    0 3px 10px rgba(0,0,0,0.8),
+    0 0 18px rgba(200,119,42,0.2),
+    inset 0 1px 2px rgba(255,255,255,0.06),
+    inset 0 -1px 3px rgba(0,0,0,0.6);
 }
 
 .start-btn:not(:disabled):hover {
   box-shadow:
-    0 8px 20px rgba(0,0,0,0.8),
-    0 0 30px rgba(200,119,42,0.3),
-    inset 0 1px 3px rgba(255,255,255,0.1),
-    inset 0 -2px 4px rgba(0,0,0,0.5);
-  transform: translateY(-1px);
+    0 3px 10px rgba(0,0,0,0.8),
+    0 0 28px rgba(200,119,42,0.35),
+    inset 0 1px 2px rgba(255,255,255,0.08),
+    inset 0 -1px 3px rgba(0,0,0,0.6);
 }
 
 .start-btn:not(:disabled):active {
-  transform: translateY(2px);
   box-shadow:
-    0 2px 8px rgba(0,0,0,0.7),
-    0 0 15px rgba(200,119,42,0.2),
-    inset 0 2px 6px rgba(0,0,0,0.6);
+    0 1px 5px rgba(0,0,0,0.8),
+    0 0 12px rgba(200,119,42,0.2),
+    inset 0 2px 5px rgba(0,0,0,0.7);
 }
 
 .start-btn.playing {
   border-color: var(--red);
   color: var(--red);
   box-shadow:
-    0 6px 16px rgba(0,0,0,0.7),
-    0 0 20px rgba(192,57,43,0.2),
-    inset 0 1px 3px rgba(255,255,255,0.05),
-    inset 0 -2px 4px rgba(0,0,0,0.5);
+    0 3px 10px rgba(0,0,0,0.8),
+    0 0 18px rgba(192,57,43,0.25),
+    inset 0 1px 2px rgba(255,255,255,0.04),
+    inset 0 -1px 3px rgba(0,0,0,0.6);
 }
 
 /* VOLUME */
@@ -556,8 +557,8 @@ header {
     <div class="stage">
       <div class="record-container">
         <div class="record" id="record"></div>
-        <div class="record-hole"></div>
         <div class="tonearm" id="tonearm"></div>
+        <button class="start-btn" id="startBtn" disabled><span class="start-btn-label">START</span></button>
       </div>
 
       <div class="vu-meter" id="vuMeter"></div>
@@ -573,7 +574,6 @@ header {
         <div class="countdown-timer" id="countdownTimer">--d --h --m --s</div>
       </div>
 
-      <button class="start-btn" id="startBtn" disabled><span class="start-btn-label">START</span></button>
 
       <div class="volume-row" id="volumeRow" style="display:none">
         <span class="volume-label">VOL</span>
