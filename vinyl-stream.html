@@ -693,17 +693,20 @@ bindEvents();
 // ── COUNTDOWN ────────────────────────────────────────────────────
 function nextShowDate() {
   const now = new Date();
-  const d = new Date(Date.UTC(
+  // Find the next Sunday 20:00 UTC from now
+  const next = new Date(Date.UTC(
     now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
     SHOW_HOUR_UTC, 0, 0, 0
   ));
-  const dayOfWeek = d.getUTCDay();
-  const daysUntil = (SHOW_DAY - dayOfWeek + 7) % 7 || 7;
-  d.setUTCDate(d.getUTCDate() + daysUntil);
-  if (dayOfWeek === SHOW_DAY && now.getUTCHours() < SHOW_HOUR_UTC) {
-    d.setUTCDate(d.getUTCDate() - 7);
+  // Days until next Sunday (0 = already Sunday)
+  const dayOfWeek = next.getUTCDay(); // 0=Sun, 1=Mon, ...
+  const daysUntilSunday = (7 - dayOfWeek) % 7;
+  next.setUTCDate(next.getUTCDate() + daysUntilSunday);
+  // If that time is already in the past (today is Sunday but show already passed, or same moment), add 7 days
+  if (next <= now) {
+    next.setUTCDate(next.getUTCDate() + 7);
   }
-  return d;
+  return next;
 }
 
 function startCountdown() {
