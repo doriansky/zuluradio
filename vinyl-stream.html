@@ -834,6 +834,11 @@ function setStatus(msg) { statusMsg.textContent = msg; }
 
 // ── BROADCASTER (admin only) ──────────────────────────────────────
 function goLive() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('Microphone not available. Open via localhost or HTTPS (not file://).');
+    return;
+  }
+  setStatus('Requesting microphone\u2026');
   navigator.mediaDevices.getUserMedia({ audio: true, video: false })
     .then(function(stream) {
       localStream = stream;
@@ -869,7 +874,7 @@ function goLive() {
       });
     })
     .catch(function(err) {
-      setStatus('Microphone access denied.');
+      setStatus('Error: ' + (err.message || err.name || 'Microphone access denied.'));
       console.error(err);
     });
 }
