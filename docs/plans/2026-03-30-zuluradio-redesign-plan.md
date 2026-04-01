@@ -1427,3 +1427,52 @@ Resize browser to mobile width — verify single column layout works, chat appea
 git add vinyl-stream.html
 git commit -m "feat: polish — page title on air, connection timeout for stale Gun.js state"
 ```
+
+---
+
+## Task 13: Gun.js Relay for Cross-Device Broadcasting ⚠️ REQUIRED BEFORE FIRST REAL SHOW
+
+> **Context:** Currently `Gun()` is initialized with no arguments, which falls back to localStorage. This means live state (the broadcaster's sessionId) is only shared within the same browser on the same machine. Listeners on other devices will never see `live: true` and the START button will never activate for them.
+
+**Why this matters:** Without a relay, the app cannot actually be used as a radio — it only works for same-browser local testing.
+
+**Files:**
+- Modify: `vinyl-stream.html` (one-line change in Gun.js init)
+
+**Options (pick one):**
+
+### Option A — Self-hosted relay (recommended for reliability)
+Requires a small VPS (e.g. a cheap DigitalOcean/Hetzner droplet) or any machine with Node.js accessible from the internet.
+
+```bash
+npm install gun
+node -e "var Gun = require('gun'); var http = require('http'); var server = http.createServer(Gun.serve); server.listen(8765);"
+```
+
+Then in `vinyl-stream.html`, change:
+```javascript
+const gun = Gun();
+```
+to:
+```javascript
+const gun = Gun({ peers: ['https://your-relay-url:8765/gun'] });
+```
+
+### Option B — Relay on Railway / Render / Fly.io (free tier)
+Deploy the official [`gundb/gun`](https://github.com/amark/gun) repo to a free hosting platform. Follow their README. Replace the URL in the same one-line change above.
+
+### Option C — Use an existing public relay (fragile, not recommended)
+Public relays die frequently (all Heroku ones are gone). Check `https://github.com/amark/gun#gun-available-peers` for current options, but don't rely on them for production.
+
+**Step 1:** Set up a relay using one of the options above.
+
+**Step 2:** Replace `Gun()` with `Gun({ peers: ['YOUR_RELAY_URL'] })` in `vinyl-stream.html`.
+
+**Step 3:** Test cross-device: open `?admin` on one machine, open the listener page on a phone or second computer, go live — listener's START button should activate.
+
+**Step 4: Commit**
+
+```bash
+git add vinyl-stream.html
+git commit -m "feat: configure Gun.js relay for cross-device live state signaling"
+```
