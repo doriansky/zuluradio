@@ -34,16 +34,36 @@ body::before {
 
 /* HEADER */
 header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 360px;
   align-items: center;
-  justify-content: space-between;
-  padding: 18px 36px;
   border-bottom: 1px solid #2a2018;
   background: linear-gradient(180deg, #0f0c09 0%, transparent 100%);
   position: sticky;
   top: 0;
   z-index: 100;
   backdrop-filter: blur(8px);
+}
+
+.header-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 18px 48px;
+}
+
+.header-chat {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 18px 20px;
+  border-left: 1px solid #2a2018;
+}
+
+.logo-block {
+  position: absolute;
+  left: 36px;
 }
 
 .logo {
@@ -61,6 +81,15 @@ header {
   color: #7a6a55;
   text-transform: uppercase;
   margin-top: 3px;
+}
+
+.motto {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  color: #7a6a55;
+  letter-spacing: 0.06em;
+  text-align: center;
 }
 
 .live-badge {
@@ -108,12 +137,12 @@ header {
 /* VINYL RECORD */
 .record-container {
   position: relative;
-  width: 300px;
-  height: 300px;
+  width: 380px;
+  height: 380px;
 }
 
 .record {
-  width: 300px; height: 300px;
+  width: 380px; height: 380px;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 50%,
     #1a1510 0%, #0f0c09 15%, #1a1510 16%, #0a0806 17%,
@@ -136,7 +165,7 @@ header {
   position: absolute;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: 90px; height: 90px;
+  width: 114px; height: 114px;
   border-radius: 50%;
   background: radial-gradient(circle, var(--amber-dim) 0%, #5c3a1a 60%, #3a2410 100%);
   border: 2px solid #7a5020;
@@ -146,7 +175,7 @@ header {
   position: absolute;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: 12px; height: 12px;
+  width: 15px; height: 15px;
   border-radius: 50%;
   background: var(--black);
   border: 1px solid #3a2a18;
@@ -239,7 +268,7 @@ header {
   position: absolute;
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: 76px; height: 76px;
+  width: 96px; height: 96px;
   border-radius: 50%;
   border: 2px solid #5a3a18;
   background: radial-gradient(circle at 40% 35%, #3a2410, #1e1208);
