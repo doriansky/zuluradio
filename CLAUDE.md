@@ -15,7 +15,11 @@ Admin (broadcaster) panel: `http://localhost:8080/vinyl-stream.html?admin`
 
 ## Architecture
 
-The entire app is a single file: `vinyl-stream.html`. No build step, no package manager. Structure: `<style>` block → HTML body → `<script>` block at the bottom.
+No build step, no package manager. Three files:
+
+- `vinyl-stream.html` — HTML structure only
+- `css/style.css` — all styles
+- `js/app.js` — all application logic
 
 ### External Dependencies (CDN)
 
@@ -39,9 +43,9 @@ The entire app is a single file: `vinyl-stream.html`. No build step, no package 
 - **Live state:** Broadcaster → `gun.get('zuluradio-state').put(...)` → all listener tabs subscribe via `.on()`
 - **Chat:** Any client → `gun.get('zuluradio-chat').get(id).put(msg)` → all clients via `.map().on()`
 
-### All Constants Are Declared at the Top of the Script
+### All Constants Are Declared at the Top of js/app.js
 
-`EMOJI_STICKERS`, `IMAGE_STICKERS`, `ADJECTIVES`, `NOUNS` must stay at the top of the `<script>` block — they are referenced by functions (`buildStickerPicker`, `initNickname`) that are called during `init` before the rest of the script body executes.
+`EMOJI_STICKERS`, `IMAGE_STICKERS`, `ADJECTIVES`, `NOUNS` must stay at the top of `js/app.js` — they are referenced by functions (`buildStickerPicker`, `initNickname`) that are called during `init` before the rest of the script body executes.
 
 ### Key Functions
 
