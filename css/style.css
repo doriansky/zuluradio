@@ -350,6 +350,42 @@ header {
   outline: none;
 }
 .admin-input:focus { border-color: var(--amber-dim); }
+.admin-source { display: flex; flex-direction: column; gap: 5px; }
+.admin-source-row { display: flex; gap: 6px; }
+.admin-select {
+  flex: 1;
+  background: #0f0c09;
+  border: 1px solid #3a2a18;
+  border-radius: 4px;
+  color: var(--cream);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  padding: 6px 10px;
+  outline: none;
+  cursor: pointer;
+}
+.admin-select:focus { border-color: var(--amber-dim); }
+.admin-select option { background: #1a1510; }
+.btn-refresh {
+  width: 32px; height: 32px;
+  background: #0f0c09;
+  border: 1px solid #3a2a18;
+  border-radius: 4px;
+  color: #7a6a55;
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.15s, border-color 0.15s;
+}
+.btn-refresh:hover { color: var(--amber); border-color: var(--amber-dim); }
+.admin-source-hint {
+  font-size: 0.62rem;
+  color: #5a4a3a;
+  letter-spacing: 0.05em;
+}
 .admin-buttons { display: flex; gap: 10px; }
 .btn-golive {
   flex: 1;

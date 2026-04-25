@@ -60,6 +60,9 @@ const adminArtistEl = document.getElementById('adminArtist');
 const recStartBtn   = document.getElementById('recStartBtn');
 const recStopBtn    = document.getElementById('recStopBtn');
 const recStatus     = document.getElementById('recStatus');
+const audioSourceEl = document.getElementById('audioSource');
+const refreshSourcesBtn = document.getElementById('refreshSources');
+const sourceHint    = document.getElementById('sourceHint');
 
 // ── INIT ─────────────────────────────────────────────────────────
 if (IS_ADMIN) adminPanel.style.display = 'flex';
@@ -70,6 +73,30 @@ startCountdown();
 subscribeToLiveState();
 subscribeToChat();
 bindEvents();
+
+// ── AUDIO SOURCE PICKER (admin) ──────────────────────────────────
+function populateAudioSources() {
+  // getUserMedia first so the browser fills in device labels
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(function(tempStream) {
+      tempStream.getTracks().forEach(function(t) { t.stop(); });
+      return navigator.mediaDevices.enumerateDevices();
+    })
+    .then(function(devices) {
+      var inputs = devices.filter(function(d) { return d.kind === 'audioinput'; });
+      audioSourceEl.innerHTML = '<option value="">— default microphone —</option>';
+      inputs.forEach(function(d) {
+        var opt = document.createElement('option');
+        opt.value = d.deviceId;
+        opt.textContent = d.label || ('Audio input ' + d.deviceId.slice(0, 6));
+        audioSourceEl.appendChild(opt);
+      });
+      sourceHint.textContent = inputs.length + ' device(s) found — pick a monitor source for system audio';
+    })
+    .catch(function(err) {
+      sourceHint.textContent = 'Permission denied: ' + (err.message || err.name);
+    });
+}
 
 // ── COUNTDOWN ────────────────────────────────────────────────────
 function nextShowDate() {
@@ -216,8 +243,17 @@ function goLive() {
     setStatus('Microphone not available. Open via localhost or HTTPS (not file://).');
     return;
   }
-  setStatus('Requesting microphone…');
-  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+  var selectedDeviceId = audioSourceEl ? audioSourceEl.value : '';
+  var audioConstraints = {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+    sampleRate: 48000,
+    channelCount: 2
+  };
+  if (selectedDeviceId) audioConstraints.deviceId = { exact: selectedDeviceId };
+  setStatus('Requesting audio…');
+  navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false })
     .then(function(stream) {
       localStream = stream;
       var sessionId = 'zulu-' + Math.random().toString(36).slice(2, 9);
@@ -417,7 +453,7 @@ function startRecording() {
   var mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm']
     .find(function(m) { return MediaRecorder.isTypeSupported(m); }) || '';
   recordedChunks = [];
-  mediaRecorder = new MediaRecorder(localStream, mime ? { mimeType: mime } : {});
+  mediaRecorder = new MediaRecorder(localStream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : { audioBitsPerSecond: 192000 });
   mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) recordedChunks.push(e.data); };
   mediaRecorder.onstop = saveRecording;
   mediaRecorder.start(1000);
@@ -463,6 +499,7 @@ function bindEvents() {
     stopBtn.addEventListener('click', stopBroadcast);
     recStartBtn.addEventListener('click', startRecording);
     recStopBtn.addEventListener('click', stopRecording);
+    refreshSourcesBtn.addEventListener('click', populateAudioSources);
   }
 
   chatMsg.addEventListener('keydown', function(e) {

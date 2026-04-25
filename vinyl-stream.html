@@ -59,6 +59,13 @@
           <input class="admin-input" id="adminTitle" placeholder="Track title">
           <input class="admin-input" id="adminArtist" placeholder="Artist">
         </div>
+        <div class="admin-source">
+          <div class="admin-source-row">
+            <select id="audioSource" class="admin-select"><option value="">— select audio source —</option></select>
+            <button class="btn-refresh" id="refreshSources" title="Refresh device list">↻</button>
+          </div>
+          <div class="admin-source-hint" id="sourceHint">Click ↻ to list available audio devices</div>
+        </div>
         <div class="admin-buttons">
           <button class="btn-golive" id="goLiveBtn">Go Live</button>
           <button class="btn-stop" id="stopBtn" style="display:none">Stop</button>
