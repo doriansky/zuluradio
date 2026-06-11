@@ -20,6 +20,11 @@
         <div class="tagline">Sunday Vinyl Sessions</div>
       </div>
       <div class="motto">Ancient riddims. Heavy frequencies.</div>
+      <button class="menu-trigger" id="menuTrigger" aria-label="Open menu" aria-expanded="false">
+        <span class="menu-trigger-bar"></span>
+        <span class="menu-trigger-bar"></span>
+        <span class="menu-trigger-bar"></span>
+      </button>
     </div>
     <div class="header-chat">
       <div class="live-badge" id="liveBadge">
@@ -100,6 +105,72 @@
       </div>
     </div>
 
+  </div>
+
+  <div class="nav-overlay" id="navOverlay" aria-hidden="true">
+    <div class="nav-panel">
+      <button class="nav-close" id="navClose" aria-label="Close menu">&times;</button>
+      <nav class="nav-tabs" id="navTabs">
+        <button class="nav-tab active" data-section="schedule">Schedule</button>
+        <button class="nav-tab" data-section="past">Past Shows</button>
+        <button class="nav-tab" data-section="contact">Contact</button>
+        <button class="nav-tab" data-section="about">About</button>
+      </nav>
+      <div class="nav-content" id="navContent">
+
+        <section class="nav-section active" id="navSection-schedule">
+          <h2 class="nav-section-title">Schedule</h2>
+          <p class="nav-text">Live every Sunday at 20:00 UTC.</p>
+          <p class="nav-text">Next show: <span id="navNextShowDate">—</span></p>
+          <p class="nav-hint">Schedule subject to change — check back for updates.</p>
+        </section>
+
+        <section class="nav-section" id="navSection-past">
+          <h2 class="nav-section-title">Past Shows</h2>
+          <!--
+            Hand-edit this list as shows happen: copy an <li>, set the date
+            and title, and uncomment the <a class="past-show-link"> once a
+            recording is available to link to.
+          -->
+          <ul class="past-shows-list">
+            <li class="past-show-item">
+              <span class="past-show-date">2026-01-01 (placeholder)</span>
+              <span class="past-show-title">Vol. 1 — placeholder title</span>
+              <!-- <a class="past-show-link" href="#">Listen back</a> -->
+            </li>
+            <li class="past-show-item">
+              <span class="past-show-date">2026-01-08 (placeholder)</span>
+              <span class="past-show-title">Vol. 2 — placeholder title</span>
+              <!-- <a class="past-show-link" href="#">Listen back</a> -->
+            </li>
+            <li class="past-show-item">
+              <span class="past-show-date">2026-01-15 (placeholder)</span>
+              <span class="past-show-title">Vol. 3 — placeholder title</span>
+              <!-- <a class="past-show-link" href="#">Listen back</a> -->
+            </li>
+          </ul>
+          <p class="nav-hint">Recordings are added here once they're available.</p>
+        </section>
+
+        <section class="nav-section" id="navSection-contact">
+          <h2 class="nav-section-title">Contact</h2>
+          <p class="nav-text">Get in touch or follow the show:</p>
+          <ul class="nav-link-list">
+            <li><a class="nav-link" href="mailto:hello@zuluradio.example">hello@zuluradio.example (placeholder)</a></li>
+            <li><a class="nav-link" href="#">Instagram (placeholder)</a></li>
+            <li><a class="nav-link" href="#">Bandcamp (placeholder)</a></li>
+          </ul>
+        </section>
+
+        <section class="nav-section" id="navSection-about">
+          <h2 class="nav-section-title">About</h2>
+          <p class="nav-text nav-placeholder">[Placeholder bio] ZuluRadio is a Sunday vinyl session — a slow turn through warm, dusty, heavy-frequency selections, broadcast live from the turntable to wherever you're listening.</p>
+          <p class="nav-text nav-placeholder">[Placeholder bio] Replace this copy with the real story: who's behind the decks, what got them started, and what kind of records make it onto the platter.</p>
+          <p class="nav-text nav-placeholder">[Placeholder bio] Tune in Sundays at 20:00 UTC for the next session.</p>
+        </section>
+
+      </div>
+    </div>
   </div>
 
   <audio id="remoteAudio" autoplay></audio>

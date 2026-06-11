@@ -63,6 +63,12 @@ const recStatus     = document.getElementById('recStatus');
 const audioSourceEl = document.getElementById('audioSource');
 const refreshSourcesBtn = document.getElementById('refreshSources');
 const sourceHint    = document.getElementById('sourceHint');
+const menuTrigger   = document.getElementById('menuTrigger');
+const navOverlay    = document.getElementById('navOverlay');
+const navClose      = document.getElementById('navClose');
+const navTabs       = document.querySelectorAll('.nav-tab');
+const navSections   = document.querySelectorAll('.nav-section');
+const navNextShowDateEl = document.getElementById('navNextShowDate');
 
 // ── INIT ─────────────────────────────────────────────────────────
 if (IS_ADMIN) adminPanel.style.display = 'flex';
@@ -73,6 +79,7 @@ startCountdown();
 subscribeToLiveState();
 subscribeToChat();
 bindEvents();
+renderNavSchedule();
 
 // ── AUDIO SOURCE PICKER (admin) ──────────────────────────────────
 function populateAudioSources() {
@@ -173,6 +180,37 @@ function onAirOff() {
   trackArtist.textContent = 'Sunday Sessions';
   chatPanel.style.display = 'none';
   if (isPlaying) stopListening();
+}
+
+// ── NAV MENU ─────────────────────────────────────────────────────
+function openNav() {
+  navOverlay.classList.add('open');
+  navOverlay.setAttribute('aria-hidden', 'false');
+  menuTrigger.setAttribute('aria-expanded', 'true');
+}
+
+function closeNav() {
+  navOverlay.classList.remove('open');
+  navOverlay.setAttribute('aria-hidden', 'true');
+  menuTrigger.setAttribute('aria-expanded', 'false');
+}
+
+function showNavSection(name) {
+  navSections.forEach(function(sec) {
+    sec.classList.toggle('active', sec.id === 'navSection-' + name);
+  });
+  navTabs.forEach(function(tab) {
+    tab.classList.toggle('active', tab.dataset.section === name);
+  });
+}
+
+function renderNavSchedule() {
+  if (!navNextShowDateEl) return;
+  var d = nextShowDate();
+  var weekday = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+  var day = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  var hour = String(d.getUTCHours()).padStart(2, '0');
+  navNextShowDateEl.textContent = weekday + ', ' + day + ', ' + hour + ':00 UTC';
 }
 
 // ── LISTENER ─────────────────────────────────────────────────────
@@ -517,5 +555,19 @@ function bindEvents() {
 
   stickerToggle.addEventListener('click', function() {
     stickerPicker.style.display = stickerPicker.style.display === 'none' ? 'flex' : 'none';
+  });
+
+  menuTrigger.addEventListener('click', function() {
+    if (navOverlay.classList.contains('open')) closeNav(); else openNav();
+  });
+  navClose.addEventListener('click', closeNav);
+  navTabs.forEach(function(tab) {
+    tab.addEventListener('click', function() { showNavSection(tab.dataset.section); });
+  });
+  navOverlay.addEventListener('click', function(e) {
+    if (e.target === navOverlay) closeNav();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && navOverlay.classList.contains('open')) closeNav();
   });
 }
