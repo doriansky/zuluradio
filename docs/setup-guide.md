@@ -34,8 +34,8 @@ password you create into it. You'll need several of them later.
 2. In the Cloud Console, create a project called `zuluradio`, then **Add Server**:
    - **Location:** the one closest to you (e.g. Falkenstein or Helsinki).
    - **Image:** Ubuntu 24.04.
-   - **Type:** Shared vCPU, the smallest with **at least 2 GB RAM** (AzuraCast's minimum).
-   - **Networking:** keep Public IPv4 ticked.
+   - **Type:** the smallest with **at least 2 GB RAM** (AzuraCast's minimum), e.g. CPX12. If a Cost-Optimized plan (CX23, CAX11) is available, it's cheaper.
+   - **Networking:** keep both Public IPv4 and IPv6 ticked. IPv4 is needed because many listeners' networks don't support IPv6 yet.
    - **SSH key:** if you have one (`cat ~/.ssh/id_ed25519.pub` on your machine), paste it.
      If not, skip it and Hetzner emails you a root password.
    - **Name:** `zuluradio`.
@@ -58,7 +58,14 @@ website only plays HTTPS streams.
    ssh root@zuluradio.duckdns.org
    ```
    Type `yes` the first time, then the password from Hetzner's email if you didn't use a key.
-2. Paste these lines one at a time:
+2. On a 2 GB server, first add 2 GB of swap (spare memory on disk) so the
+   installer never runs out of RAM. Paste these lines one at a time:
+   ```bash
+   fallocate -l 2G /swapfile && chmod 600 /swapfile
+   mkswap /swapfile && swapon /swapfile
+   echo '/swapfile none swap sw 0 0' >> /etc/fstab
+   ```
+3. Then install AzuraCast:
    ```bash
    mkdir -p /var/azuracast && cd /var/azuracast
    curl -fsSL https://raw.githubusercontent.com/AzuraCast/AzuraCast/main/docker.sh > docker.sh
@@ -67,11 +74,11 @@ website only plays HTTPS streams.
    ```
    Accept the defaults it suggests (press Enter). It takes 5–15 minutes.
    Official instructions, if anything looks different: <https://docs.azuracast.com/en/getting-started/installation/docker>
-3. Open `http://zuluradio.duckdns.org` in your browser and create the admin account.
-4. Turn on HTTPS: **Administration → System Settings**, find the **LetsEncrypt**
+4. Open `http://zuluradio.duckdns.org` in your browser and create the admin account.
+5. Turn on HTTPS: **Administration → System Settings**, find the **LetsEncrypt**
    section, enter your DuckDNS name and your email, save. After a minute,
    `https://zuluradio.duckdns.org` should load with a padlock.
-5. Let the website read the "is live?" info: in **Administration → System
+6. Let the website read the "is live?" info: in **Administration → System
    Settings → Security & Privacy**, set **API "Access-Control-Allow-Origin" header** to `*`. Save.
 
 ## 4. Create the station and connect BUTT
@@ -173,7 +180,7 @@ website only plays HTTPS streams.
 
 | Symptom | Check |
 |---|---|
-| Site never shows ON AIR | Is BUTT connected (AzuraCast dashboard shows a live DJ)? Is `STATION_BASE_URL` exactly `https://…` with no trailing slash? Is the CORS header from step 3.5 set? Browser console (F12) shows `now-playing check failed` if not. |
+| Site never shows ON AIR | Is BUTT connected (AzuraCast dashboard shows a live DJ)? Is `STATION_BASE_URL` exactly `https://…` with no trailing slash? Is the CORS header from step 3.6 set? Browser console (F12) shows `now-playing check failed` if not. |
 | START does nothing / no sound | Open `https://zuluradio.duckdns.org/listen/zuluradio/radio.mp3` directly; if that's silent, the problem is BUTT or AzuraCast, not the site. |
 | VU meter stays flat but sound plays | The stream isn't sending CORS headers; harmless. |
 | Chat or sign-in says "not configured" | `SUPABASE_URL` / `SUPABASE_KEY` in `js/config.js` are empty or wrong. |
