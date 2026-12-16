@@ -1,3 +1,3 @@
 # Memory Index
 
-- [Gun.js relay deferred](project_relay_deferred.md) — Task 13 is the only unfinished redesign item; deferred until before first real show
+- [Gun.js relay (obsolete)](project_relay_deferred.md) — replaced by AzuraCast + Supabase, Dec 2026

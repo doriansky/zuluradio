@@ -406,42 +406,6 @@ header {
   outline: none;
 }
 .admin-input:focus { border-color: var(--amber-dim); }
-.admin-source { display: flex; flex-direction: column; gap: 5px; }
-.admin-source-row { display: flex; gap: 6px; }
-.admin-select {
-  flex: 1;
-  background: #0f0c09;
-  border: 1px solid #3a2a18;
-  border-radius: 4px;
-  color: var(--cream);
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.75rem;
-  padding: 6px 10px;
-  outline: none;
-  cursor: pointer;
-}
-.admin-select:focus { border-color: var(--amber-dim); }
-.admin-select option { background: #1a1510; }
-.btn-refresh {
-  width: 32px; height: 32px;
-  background: #0f0c09;
-  border: 1px solid #3a2a18;
-  border-radius: 4px;
-  color: #7a6a55;
-  font-size: 1rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: color 0.15s, border-color 0.15s;
-}
-.btn-refresh:hover { color: var(--amber); border-color: var(--amber-dim); }
-.admin-source-hint {
-  font-size: 0.62rem;
-  color: #5a4a3a;
-  letter-spacing: 0.05em;
-}
 .admin-buttons { display: flex; gap: 10px; }
 .btn-golive {
   flex: 1;
@@ -458,21 +422,11 @@ header {
   transition: background 0.2s;
 }
 .btn-golive:hover { background: var(--amber-light); }
-.btn-stop {
-  flex: 1;
-  padding: 10px;
-  background: var(--red);
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-}
-.admin-rec { display: flex; align-items: center; gap: 10px; }
-.btn-rec, .btn-rec-stop {
+.admin-section { display: flex; flex-direction: column; gap: 8px; }
+.admin-hint { font-size: 0.65rem; color: #7a6a55; line-height: 1.5; letter-spacing: 0.03em; }
+.admin-hint code { color: var(--amber); }
+.admin-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.btn-rec {
   padding: 6px 14px;
   background: none;
   border: 1px solid #3a2a18;
@@ -483,7 +437,6 @@ header {
   cursor: pointer;
 }
 .btn-rec:hover { border-color: var(--red); color: var(--red); }
-.rec-status { font-size: 0.65rem; color: #7a6a55; }
 
 /* CHAT PANEL */
 .chat-panel {
@@ -523,6 +476,15 @@ header {
 .msg-header { display: flex; align-items: baseline; gap: 8px; }
 .msg-nick { font-size: 0.7rem; color: var(--amber); font-weight: 500; }
 .msg-time { font-size: 0.6rem; color: #4a3a2a; }
+.msg-delete {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #5a4a3a;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.msg-delete:hover { color: var(--red); }
 .msg-body { font-size: 0.8rem; color: var(--cream); line-height: 1.5; }
 .msg-system { font-size: 0.7rem; color: #5a4a3a; font-style: italic; }
 .msg-sticker { font-size: 2rem; line-height: 1; }
