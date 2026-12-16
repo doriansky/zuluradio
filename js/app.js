@@ -1,33 +1,38 @@
 // ── CONFIG ──────────────────────────────────────────────────────
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin');
-const GUN_STATE_KEY = 'zuluradio-state';
-const GUN_CHAT_KEY  = 'zuluradio-chat';
+const CFG = window.ZULU_CONFIG || {};
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
+const CHAT_HISTORY = 50; // messages loaded when the page opens
 const EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
                         '❤️','🔥','👏','🙌','💯','✨','🎉','😍','🤘','🕺'];
-const IMAGE_STICKERS = [];
+const IMAGE_STICKERS = []; // { src: 'img/stickers/x.png', alt: '...' } — only these may appear in chat
 const ADJECTIVES = ['Velvet','Dusty','Groovy','Midnight','Amber','Cosmic','Hazy','Mellow','Deep','Smoky'];
 const NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','Echo','Spin','Wave'];
 
 // ── STATE ────────────────────────────────────────────────────────
 let isLive = false;
-let currentSessionId = null;
 let isPlaying = false;
-let peer = null;
-let listenerPeer = null;
-let localStream = null;
-let remoteStream = null;
+let streamUrl = null;
+let stationTitle = '';   // metadata sent by BUTT, via AzuraCast
+let stationArtist = '';
+let showTitle = '';      // set by the admin, via Supabase
+let showArtist = '';
 let audioCtx = null;
 let analyser = null;
+let mediaSource = null;
+let corsAudio = true;    // false once the stream turned out to lack CORS headers
 let vuRaf = null;
-let mediaRecorder = null;
-let recordedChunks = [];
-let recordingStartTime = null;
-let connections = [];
+let reconnectTries = 0;
+let reconnectTimer = null;
+let currentUser = null;
+let isAdminUser = false;
 
-// ── GUN ──────────────────────────────────────────────────────────
-const gun = Gun();
+// ── SUPABASE ─────────────────────────────────────────────────────
+const db = (CFG.SUPABASE_URL && CFG.SUPABASE_KEY && window.supabase)
+  ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY)
+  : null;
+if (!db) console.warn('ZuluRadio: Supabase is not configured (js/config.js). Chat and admin are off.');
 
 // ── DOM REFS ─────────────────────────────────────────────────────
 const recordEl      = document.getElementById('record');
@@ -53,16 +58,18 @@ const volumeRow     = document.getElementById('volumeRow');
 const volumeSlider  = document.getElementById('volumeSlider');
 const remoteAudio   = document.getElementById('remoteAudio');
 const adminPanel    = document.getElementById('adminPanel');
-const goLiveBtn     = document.getElementById('goLiveBtn');
-const stopBtn       = document.getElementById('stopBtn');
+const adminSignedOut= document.getElementById('adminSignedOut');
+const adminNotAdmin = document.getElementById('adminNotAdmin');
+const adminSignedIn = document.getElementById('adminSignedIn');
+const adminFooter   = document.getElementById('adminFooter');
+const adminWho      = document.getElementById('adminWho');
+const adminMsg      = document.getElementById('adminMsg');
+const adminEmail    = document.getElementById('adminEmail');
+const adminSignInBtn= document.getElementById('adminSignInBtn');
+const adminSignOutBtn = document.getElementById('adminSignOutBtn');
 const adminTitleEl  = document.getElementById('adminTitle');
 const adminArtistEl = document.getElementById('adminArtist');
-const recStartBtn   = document.getElementById('recStartBtn');
-const recStopBtn    = document.getElementById('recStopBtn');
-const recStatus     = document.getElementById('recStatus');
-const audioSourceEl = document.getElementById('audioSource');
-const refreshSourcesBtn = document.getElementById('refreshSources');
-const sourceHint    = document.getElementById('sourceHint');
+const nowPlayingBtn = document.getElementById('nowPlayingBtn');
 const menuTrigger   = document.getElementById('menuTrigger');
 const navOverlay    = document.getElementById('navOverlay');
 const navClose      = document.getElementById('navClose');
@@ -76,34 +83,12 @@ buildVuMeter();
 buildStickerPicker();
 initNickname();
 startCountdown();
-subscribeToLiveState();
+pollNowPlaying();
+subscribeToShowState();
 subscribeToChat();
+initAuth();
 bindEvents();
 renderNavSchedule();
-
-// ── AUDIO SOURCE PICKER (admin) ──────────────────────────────────
-function populateAudioSources() {
-  // getUserMedia first so the browser fills in device labels
-  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-    .then(function(tempStream) {
-      tempStream.getTracks().forEach(function(t) { t.stop(); });
-      return navigator.mediaDevices.enumerateDevices();
-    })
-    .then(function(devices) {
-      var inputs = devices.filter(function(d) { return d.kind === 'audioinput'; });
-      audioSourceEl.innerHTML = '<option value="">— default microphone —</option>';
-      inputs.forEach(function(d) {
-        var opt = document.createElement('option');
-        opt.value = d.deviceId;
-        opt.textContent = d.label || ('Audio input ' + d.deviceId.slice(0, 6));
-        audioSourceEl.appendChild(opt);
-      });
-      sourceHint.textContent = inputs.length + ' device(s) found — pick a monitor source for system audio';
-    })
-    .catch(function(err) {
-      sourceHint.textContent = 'Permission denied: ' + (err.message || err.name);
-    });
-}
 
 // ── COUNTDOWN ────────────────────────────────────────────────────
 function nextShowDate() {
@@ -113,8 +98,8 @@ function nextShowDate() {
     SHOW_HOUR_UTC, 0, 0, 0
   ));
   const dayOfWeek = next.getUTCDay();
-  const daysUntilSunday = (7 - dayOfWeek) % 7;
-  next.setUTCDate(next.getUTCDate() + daysUntilSunday);
+  const daysUntilShow = (SHOW_DAY - dayOfWeek + 7) % 7;
+  next.setUTCDate(next.getUTCDate() + daysUntilShow);
   if (next <= now) {
     next.setUTCDate(next.getUTCDate() + 7);
   }
@@ -137,34 +122,45 @@ function startCountdown() {
   setInterval(tick, 1000);
 }
 
-// ── LIVE STATE ───────────────────────────────────────────────────
-function subscribeToLiveState() {
-  gun.get(GUN_STATE_KEY).on(function(data) {
-    if (!data) return;
-    if (data.live === true && data.sessionId) {
-      currentSessionId = data.sessionId;
-      if (data.title) trackTitle.textContent = data.title;
-      if (data.artist) trackArtist.textContent = data.artist;
-      onAirOn();
-    } else if (data.live === false) {
-      currentSessionId = null;
-      onAirOff();
-    }
-  });
-}
+// ── LIVE STATE (AzuraCast) ───────────────────────────────────────
+// The show is live when a DJ (BUTT) is connected to AzuraCast. If the
+// broadcaster's computer crashes, AzuraCast notices and the page goes
+// off air on the next poll — no stuck "ON AIR".
+function pollNowPlaying() {
+  if (!CFG.STATION_BASE_URL) {
+    console.warn('ZuluRadio: STATION_BASE_URL is not set (js/config.js).');
+    return;
+  }
+  var url = CFG.STATION_BASE_URL + '/api/nowplaying/' + encodeURIComponent(CFG.STATION_SHORTCODE);
 
-function setLiveState(live, sessionId, title, artist) {
-  gun.get(GUN_STATE_KEY).put({ live: live, sessionId: sessionId || null, title: title || '', artist: artist || '' });
+  function poll() {
+    fetch(url, { cache: 'no-store' })
+      .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(np) {
+        var live = !!(np && np.live && np.live.is_live);
+        streamUrl = (np && np.station && np.station.listen_url) || streamUrl;
+        var song = (np && np.now_playing && np.now_playing.song) || {};
+        stationTitle = song.title || '';
+        stationArtist = song.artist || '';
+        if (live) onAirOn(); else if (isLive) onAirOff();
+        renderTrackInfo();
+      })
+      .catch(function(err) { console.warn('ZuluRadio: now-playing check failed', err); });
+  }
+  poll();
+  setInterval(poll, CFG.NOWPLAYING_POLL_MS || 15000);
 }
 
 function onAirOn() {
+  if (isLive) return;
   isLive = true;
   document.title = '● ZuluRadio — ON AIR';
   liveBadge.classList.add('visible');
   countdownEl.classList.add('hidden');
-  if (!IS_ADMIN) startBtn.disabled = false;
+  startBtn.disabled = false;
   nowPlayingLbl.style.display = 'block';
   chatPanel.style.display = 'flex';
+  chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
 function onAirOff() {
@@ -173,13 +169,42 @@ function onAirOff() {
   liveBadge.classList.remove('visible');
   countdownEl.classList.remove('hidden');
   startBtn.disabled = true;
-  startBtn.classList.remove('playing');
-  startBtnLabel.textContent = 'START';
   nowPlayingLbl.style.display = 'none';
-  trackTitle.textContent = 'ZuluRadio';
-  trackArtist.textContent = 'Sunday Sessions';
   chatPanel.style.display = 'none';
   if (isPlaying) stopListening();
+  renderTrackInfo();
+}
+
+function renderTrackInfo() {
+  if (!isLive) {
+    trackTitle.textContent = 'ZuluRadio';
+    trackArtist.textContent = 'Sunday Sessions';
+    return;
+  }
+  // The admin's text wins; otherwise whatever BUTT sends.
+  trackTitle.textContent = showTitle || stationTitle || 'ZuluRadio';
+  trackArtist.textContent = showTitle ? showArtist : (stationArtist || 'Live');
+}
+
+// ── NOW PLAYING TEXT (Supabase) ──────────────────────────────────
+function subscribeToShowState() {
+  if (!db) return;
+  db.from('show_state').select('title, artist').eq('id', 1).maybeSingle()
+    .then(function(res) { if (res.data) applyShowState(res.data); });
+  db.channel('show_state')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'show_state' },
+        function(payload) { applyShowState(payload.new); })
+    .subscribe();
+}
+
+function applyShowState(row) {
+  showTitle = (row && row.title) || '';
+  showArtist = (row && row.artist) || '';
+  if (IS_ADMIN && document.activeElement !== adminTitleEl && document.activeElement !== adminArtistEl) {
+    adminTitleEl.value = showTitle;
+    adminArtistEl.value = showArtist;
+  }
+  renderTrackInfo();
 }
 
 // ── NAV MENU ─────────────────────────────────────────────────────
@@ -215,49 +240,60 @@ function renderNavSchedule() {
 
 // ── LISTENER ─────────────────────────────────────────────────────
 function startListening() {
-  if (!currentSessionId) return;
+  if (!isLive || !streamUrl) return;
+  clearTimeout(reconnectTimer);
   setStatus('Connecting…');
-
-  listenerPeer = new Peer();
-  var connectTimeout = setTimeout(function() {
-    if (!isPlaying) {
-      setStatus('Not broadcasting right now.');
-      stopListening();
-    }
-  }, 8000);
-
-  listenerPeer.on('open', function() {
-    var call = listenerPeer.call(currentSessionId, getDummyStream());
-    call.on('stream', function(stream) {
-      clearTimeout(connectTimeout);
-      remoteStream = stream;
-      remoteAudio.srcObject = stream;
-      remoteAudio.volume = parseFloat(volumeSlider.value);
-      isPlaying = true;
-      recordEl.classList.add('spinning');
-      tonearmEl.classList.add('playing');
-      startBtn.classList.add('playing');
-      startBtnLabel.textContent = 'STOP';
-      volumeRow.style.display = 'flex';
-      setStatus('');
-      startVuMeter(stream);
-    });
-    call.on('close', function() { stopListening(); });
-    call.on('error', function() { setStatus('Connection lost.'); stopListening(); });
-  });
-
-  listenerPeer.on('error', function(err) {
-    clearTimeout(connectTimeout);
-    setStatus('Could not connect.');
-    console.error(err);
-    stopListening();
+  if (corsAudio) remoteAudio.crossOrigin = 'anonymous';
+  else remoteAudio.removeAttribute('crossorigin');
+  // A fresh URL each time so the browser doesn't replay buffered audio.
+  remoteAudio.src = streamUrl + (streamUrl.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
+  remoteAudio.volume = parseFloat(volumeSlider.value);
+  isPlaying = true;
+  var p = remoteAudio.play();
+  if (p && p.catch) p.catch(function(err) {
+    console.warn('ZuluRadio: play() failed', err);
   });
 }
 
+function onAudioPlaying() {
+  if (!isPlaying) return;
+  reconnectTries = 0;
+  recordEl.classList.add('spinning');
+  tonearmEl.classList.add('playing');
+  startBtn.classList.add('playing');
+  startBtnLabel.textContent = 'STOP';
+  volumeRow.style.display = 'flex';
+  setStatus('');
+  startVuMeter();
+}
+
+function onAudioProblem() {
+  if (!isPlaying) return;
+  // First failure with CORS on: the stream may lack CORS headers. Retry
+  // without them (audio plays, VU meter stays flat).
+  if (corsAudio && !mediaSource) {
+    corsAudio = false;
+    startListening();
+    return;
+  }
+  if (isLive && reconnectTries < 5) {
+    reconnectTries++;
+    setStatus('Reconnecting…');
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(startListening, 3000);
+  } else {
+    stopListening();
+    setStatus(isLive ? 'Connection lost. Press START to try again.' : '');
+  }
+}
+
 function stopListening() {
-  if (listenerPeer) { listenerPeer.destroy(); listenerPeer = null; }
-  remoteAudio.srcObject = null;
   isPlaying = false;
+  clearTimeout(reconnectTimer);
+  reconnectTries = 0;
+  remoteAudio.pause();
+  remoteAudio.removeAttribute('src');
+  remoteAudio.load();
   recordEl.classList.remove('spinning');
   tonearmEl.classList.remove('playing');
   startBtn.classList.remove('playing');
@@ -267,88 +303,7 @@ function stopListening() {
   setStatus('');
 }
 
-function getDummyStream() {
-  var ctx = new AudioContext();
-  var dest = ctx.createMediaStreamDestination();
-  return dest.stream;
-}
-
 function setStatus(msg) { statusMsg.textContent = msg; }
-
-// ── BROADCASTER (admin only) ──────────────────────────────────────
-function goLive() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    setStatus('Microphone not available. Open via localhost or HTTPS (not file://).');
-    return;
-  }
-  var selectedDeviceId = audioSourceEl ? audioSourceEl.value : '';
-  var audioConstraints = {
-    echoCancellation: false,
-    noiseSuppression: false,
-    autoGainControl: false,
-    sampleRate: 48000,
-    channelCount: 2
-  };
-  if (selectedDeviceId) audioConstraints.deviceId = { exact: selectedDeviceId };
-  setStatus('Requesting audio…');
-  navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false })
-    .then(function(stream) {
-      localStream = stream;
-      var sessionId = 'zulu-' + Math.random().toString(36).slice(2, 9);
-      peer = new Peer(sessionId);
-
-      peer.on('open', function(id) {
-        var title = adminTitleEl.value.trim() || 'ZuluRadio';
-        var artist = adminArtistEl.value.trim() || '';
-        setLiveState(true, id, title, artist);
-        recordEl.classList.add('spinning');
-        tonearmEl.classList.add('playing');
-        liveBadge.classList.add('visible');
-        document.title = '● ZuluRadio — ON AIR';
-        goLiveBtn.style.display = 'none';
-        stopBtn.style.display = 'block';
-        recStartBtn.style.display = 'inline-block';
-        setStatus('');
-        startVuMeter(stream);
-      });
-
-      peer.on('call', function(call) {
-        call.answer(stream);
-        connections.push(call);
-        call.on('close', function() {
-          connections = connections.filter(function(c) { return c !== call; });
-        });
-      });
-
-      peer.on('error', function(err) {
-        setStatus('Broadcast error: ' + err.type);
-        console.error(err);
-      });
-    })
-    .catch(function(err) {
-      setStatus('Error: ' + (err.message || err.name || 'Microphone access denied.'));
-      console.error(err);
-    });
-}
-
-function stopBroadcast() {
-  if (peer) { peer.destroy(); peer = null; }
-  if (localStream) { localStream.getTracks().forEach(function(t) { t.stop(); }); localStream = null; }
-  connections = [];
-  setLiveState(false, null, '', '');
-  recordEl.classList.remove('spinning');
-  tonearmEl.classList.remove('playing');
-  liveBadge.classList.remove('visible');
-  document.title = 'ZuluRadio';
-  goLiveBtn.style.display = 'block';
-  stopBtn.style.display = 'none';
-  recStartBtn.style.display = 'none';
-  recStopBtn.style.display = 'none';
-  recStatus.textContent = '';
-  stopVuMeter();
-  setStatus('');
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-}
 
 // ── VU METER ─────────────────────────────────────────────────────
 function buildVuMeter() {
@@ -360,13 +315,24 @@ function buildVuMeter() {
   }
 }
 
-function startVuMeter(stream) {
-  stopVuMeter();
-  audioCtx = new AudioContext();
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 64;
-  var src = audioCtx.createMediaStreamSource(stream);
-  src.connect(analyser);
+function startVuMeter() {
+  if (!corsAudio) return; // cross-origin audio without CORS can't be analysed
+  try {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      // An <audio> element can only be wired into Web Audio once.
+      mediaSource = audioCtx.createMediaElementSource(remoteAudio);
+      mediaSource.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (err) {
+    console.warn('ZuluRadio: VU meter unavailable', err);
+    return;
+  }
+  if (vuRaf) cancelAnimationFrame(vuRaf);
   var buf = new Uint8Array(analyser.frequencyBinCount);
   var bars = vuMeterEl.querySelectorAll('.vu-bar');
 
@@ -385,81 +351,134 @@ function startVuMeter(stream) {
 
 function stopVuMeter() {
   if (vuRaf) { cancelAnimationFrame(vuRaf); vuRaf = null; }
-  if (audioCtx) { audioCtx.close(); audioCtx = null; }
-  analyser = null;
   vuMeterEl.querySelectorAll('.vu-bar').forEach(function(b) {
     b.style.height = '4px';
     b.className = 'vu-bar';
   });
 }
 
-// ── CHAT ─────────────────────────────────────────────────────────
+// ── CHAT (Supabase) ──────────────────────────────────────────────
 function initNickname() {
+  var saved = localStorage.getItem('zulu-nick');
+  if (saved) { chatNick.value = saved; return; }
   if (!chatNick.value) {
-    var nick = ADJECTIVES[Math.floor(Math.random()*ADJECTIVES.length)]
-             + NOUNS[Math.floor(Math.random()*NOUNS.length)];
-    chatNick.value = nick;
+    chatNick.value = ADJECTIVES[Math.floor(Math.random()*ADJECTIVES.length)]
+                   + NOUNS[Math.floor(Math.random()*NOUNS.length)];
   }
 }
 
 function subscribeToChat() {
-  gun.get(GUN_CHAT_KEY).map().on(function(msg) {
-    if (!msg || !msg.id || !msg.nick) return;
-    if (document.querySelector('[data-msg-id="' + msg.id + '"]')) return;
-    appendMessage(msg);
-  });
+  if (!db) return;
+  db.from('chat_messages')
+    .select('id, created_at, nick, body, sticker')
+    .order('created_at', { ascending: false })
+    .limit(CHAT_HISTORY)
+    .then(function(res) {
+      if (res.error) { console.warn('ZuluRadio: chat history failed', res.error); return; }
+      res.data.slice().reverse().forEach(appendMessage);
+    });
+
+  db.channel('chat')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+        function(payload) { appendMessage(payload.new); })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' },
+        function(payload) { removeMessage(payload.old && payload.old.id); })
+    .subscribe();
 }
 
+// Built with DOM nodes and textContent only, so nothing a visitor types
+// can turn into HTML or script on other listeners' pages.
 function appendMessage(msg) {
+  if (!msg || msg.id == null || !msg.nick) return;
+  if (chatMessages.querySelector('[data-msg-id="' + msg.id + '"]')) return;
+
   var div = document.createElement('div');
+  div.className = 'chat-message';
   div.dataset.msgId = msg.id;
 
-  if (msg.system) {
-    div.className = 'chat-message';
-    div.innerHTML = '<span class="msg-system">' + escHtml(msg.body) + '</span>';
-  } else if (msg.sticker) {
-    var isUrl = msg.sticker.startsWith('data:') || msg.sticker.startsWith('http');
-    div.className = 'chat-message';
-    div.innerHTML =
-      '<div class="msg-header">' +
-        '<span class="msg-nick">' + escHtml(msg.nick) + '</span>' +
-        '<span class="msg-time">' + formatTime(msg.ts) + '</span>' +
-      '</div>' +
-      (isUrl
-        ? '<div class="msg-sticker"><img src="' + msg.sticker + '" alt="sticker"></div>'
-        : '<div class="msg-sticker">' + msg.sticker + '</div>');
+  var header = document.createElement('div');
+  header.className = 'msg-header';
+  var nick = document.createElement('span');
+  nick.className = 'msg-nick';
+  nick.textContent = msg.nick;
+  var time = document.createElement('span');
+  time.className = 'msg-time';
+  time.textContent = formatTime(msg.created_at);
+  header.appendChild(nick);
+  header.appendChild(time);
+  if (isAdminUser) header.appendChild(makeDeleteButton(msg.id));
+  div.appendChild(header);
+
+  var sticker = msg.sticker ? stickerElement(msg.sticker) : null;
+  if (sticker) {
+    div.appendChild(sticker);
+  } else if (msg.body) {
+    var body = document.createElement('div');
+    body.className = 'msg-body';
+    body.textContent = msg.body;
+    div.appendChild(body);
   } else {
-    div.className = 'chat-message';
-    div.innerHTML =
-      '<div class="msg-header">' +
-        '<span class="msg-nick">' + escHtml(msg.nick) + '</span>' +
-        '<span class="msg-time">' + formatTime(msg.ts) + '</span>' +
-      '</div>' +
-      '<div class="msg-body">' + escHtml(msg.body) + '</div>';
+    return; // unknown sticker and no text: nothing to show
   }
 
+  var atBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 40;
   chatMessages.appendChild(div);
-  chatMessages.scrollTop = chatMessages.scrollHeight;
+  if (atBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Only stickers from our own lists are shown; anything else is ignored.
+function stickerElement(value) {
+  var wrap = document.createElement('div');
+  wrap.className = 'msg-sticker';
+  var img = IMAGE_STICKERS.find(function(s) { return s.src === value; });
+  if (img) {
+    var el = document.createElement('img');
+    el.src = img.src;
+    el.alt = img.alt || 'sticker';
+    wrap.appendChild(el);
+    return wrap;
+  }
+  if (EMOJI_STICKERS.indexOf(value) >= 0) {
+    wrap.textContent = value;
+    return wrap;
+  }
+  return null;
+}
+
+function makeDeleteButton(id) {
+  var btn = document.createElement('button');
+  btn.className = 'msg-delete';
+  btn.title = 'Delete message';
+  btn.textContent = '✕';
+  btn.addEventListener('click', function() {
+    db.from('chat_messages').delete().eq('id', id).then(function(res) {
+      if (res.error) console.warn('ZuluRadio: delete failed', res.error);
+      else removeMessage(id);
+    });
+  });
+  return btn;
+}
+
+function removeMessage(id) {
+  if (id == null) return;
+  var el = chatMessages.querySelector('[data-msg-id="' + id + '"]');
+  if (el) el.remove();
 }
 
 function sendMessage(body, sticker) {
-  var nick = chatNick.value.trim() || 'Listener';
-  var id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-  var msg = { id: id, nick: nick, body: body || '', sticker: sticker || null, ts: Date.now(), system: false };
-  gun.get(GUN_CHAT_KEY).get(id).put(msg);
+  if (!db) { setStatus('Chat is not set up yet.'); return; }
+  var nick = (chatNick.value.trim() || 'Listener').slice(0, 20);
+  localStorage.setItem('zulu-nick', nick);
+  db.from('chat_messages')
+    .insert({ nick: nick, body: (body || '').slice(0, 500), sticker: sticker || null })
+    .then(function(res) {
+      if (res.error) { console.warn('ZuluRadio: send failed', res.error); setStatus('Message not sent.'); }
+    });
 }
 
 function sendSticker(value) {
   sendMessage('', value);
   stickerPicker.style.display = 'none';
-}
-
-function escHtml(str) {
-  return String(str)
-    .replace(/&/g,'&amp;')
-    .replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;');
 }
 
 function formatTime(ts) {
@@ -479,45 +498,85 @@ function buildStickerPicker() {
   IMAGE_STICKERS.forEach(function(s) {
     var btn = document.createElement('button');
     btn.className = 'sticker-img-btn';
-    btn.innerHTML = '<img src="' + s.src + '" alt="' + (s.alt || '') + '">';
+    var img = document.createElement('img');
+    img.src = s.src;
+    img.alt = s.alt || '';
+    btn.appendChild(img);
     btn.addEventListener('click', function() { sendSticker(s.src); });
     stickerPicker.appendChild(btn);
   });
 }
 
-// ── RECORDING (admin) ─────────────────────────────────────────────
-function startRecording() {
-  if (!localStream) return;
-  var mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm']
-    .find(function(m) { return MediaRecorder.isTypeSupported(m); }) || '';
-  recordedChunks = [];
-  mediaRecorder = new MediaRecorder(localStream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : { audioBitsPerSecond: 192000 });
-  mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) recordedChunks.push(e.data); };
-  mediaRecorder.onstop = saveRecording;
-  mediaRecorder.start(1000);
-  recordingStartTime = Date.now();
-  recStartBtn.style.display = 'none';
-  recStopBtn.style.display = 'inline-block';
-  recStatus.textContent = '⏺ Recording…';
+// ── ADMIN SIGN-IN (Supabase Auth) ────────────────────────────────
+// Only accounts listed in the `admins` table may change the now-playing
+// text or delete chat messages. The database enforces this, not the page.
+function initAuth() {
+  if (!db) {
+    if (IS_ADMIN) adminMsg.textContent = 'Supabase is not configured in js/config.js.';
+    return;
+  }
+  db.auth.getSession().then(function(res) { applySession(res.data.session); });
+  db.auth.onAuthStateChange(function(_event, session) { applySession(session); });
 }
 
-function stopRecording() {
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-  recStopBtn.style.display = 'none';
-  recStartBtn.style.display = 'inline-block';
-  recStatus.textContent = 'Saving…';
+function applySession(session) {
+  currentUser = session ? session.user : null;
+  if (!currentUser) { isAdminUser = false; renderAdmin(); return; }
+  db.from('admins').select('user_id').eq('user_id', currentUser.id).maybeSingle()
+    .then(function(res) {
+      var wasAdmin = isAdminUser;
+      isAdminUser = !!res.data;
+      renderAdmin();
+      if (isAdminUser && !wasAdmin) addDeleteButtons();
+    });
 }
 
-function saveRecording() {
-  var blob = new Blob(recordedChunks, { type: (recordedChunks[0] && recordedChunks[0].type) || 'audio/webm' });
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement('a');
-  a.href = url;
-  a.download = 'zuluradio-' + new Date().toISOString().slice(0,10) + '.webm';
-  a.click();
-  URL.revokeObjectURL(url);
-  recStatus.textContent = 'Saved.';
-  setTimeout(function() { recStatus.textContent = ''; }, 3000);
+function addDeleteButtons() {
+  chatMessages.querySelectorAll('.chat-message').forEach(function(div) {
+    var header = div.querySelector('.msg-header');
+    if (header && !header.querySelector('.msg-delete')) header.appendChild(makeDeleteButton(div.dataset.msgId));
+  });
+}
+
+function renderAdmin() {
+  if (!IS_ADMIN) return;
+  adminSignedOut.style.display = currentUser ? 'none' : 'flex';
+  adminNotAdmin.style.display = currentUser && !isAdminUser ? 'flex' : 'none';
+  adminSignedIn.style.display = isAdminUser ? 'flex' : 'none';
+  adminFooter.style.display = currentUser ? 'flex' : 'none';
+  adminWho.textContent = currentUser ? 'Signed in as ' + currentUser.email : '';
+  if (currentUser && !isAdminUser) {
+    adminNotAdmin.querySelector('.admin-hint').textContent =
+      'This account isn\'t an admin yet. In Supabase, add this user id to the admins table: ' + currentUser.id;
+  }
+}
+
+function sendSignInLink() {
+  var email = adminEmail.value.trim();
+  if (!email) return;
+  adminMsg.textContent = 'Sending…';
+  var redirect = window.location.origin + window.location.pathname + '?admin';
+  db.auth.signInWithOtp({ email: email, options: { emailRedirectTo: redirect, shouldCreateUser: true } })
+    .then(function(res) {
+      adminMsg.textContent = res.error ? ('Error: ' + res.error.message) : 'Check your inbox for the sign-in link.';
+    });
+}
+
+function updateNowPlaying() {
+  adminMsg.textContent = 'Saving…';
+  db.from('show_state')
+    .update({ title: adminTitleEl.value.trim(), artist: adminArtistEl.value.trim(), updated_at: new Date().toISOString() })
+    .eq('id', 1)
+    .select()
+    .then(function(res) {
+      if (res.error || !res.data || !res.data.length) {
+        adminMsg.textContent = 'Not saved: ' + (res.error ? res.error.message : 'no permission');
+      } else {
+        adminMsg.textContent = 'Now playing updated.';
+        applyShowState(res.data[0]);
+        setTimeout(function() { adminMsg.textContent = ''; }, 3000);
+      }
+    });
 }
 
 // ── EVENT BINDINGS ────────────────────────────────────────────────
@@ -528,16 +587,18 @@ function bindEvents() {
     else startListening();
   });
 
+  remoteAudio.addEventListener('playing', onAudioPlaying);
+  remoteAudio.addEventListener('error', onAudioProblem);
+  remoteAudio.addEventListener('ended', onAudioProblem);
+
   volumeSlider.addEventListener('input', function() {
-    if (remoteAudio) remoteAudio.volume = parseFloat(volumeSlider.value);
+    remoteAudio.volume = parseFloat(volumeSlider.value);
   });
 
-  if (IS_ADMIN) {
-    goLiveBtn.addEventListener('click', goLive);
-    stopBtn.addEventListener('click', stopBroadcast);
-    recStartBtn.addEventListener('click', startRecording);
-    recStopBtn.addEventListener('click', stopRecording);
-    refreshSourcesBtn.addEventListener('click', populateAudioSources);
+  if (IS_ADMIN && db) {
+    adminSignInBtn.addEventListener('click', sendSignInLink);
+    adminSignOutBtn.addEventListener('click', function() { db.auth.signOut(); });
+    nowPlayingBtn.addEventListener('click', updateNowPlaying);
   }
 
   chatMsg.addEventListener('keydown', function(e) {
