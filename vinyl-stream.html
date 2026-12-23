@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=4"></script>
+  <script src="js/config.js?v=5"></script>
 </head>
 <body>
 
@@ -56,7 +56,10 @@
         <div class="countdown-timer" id="countdownTimer">--d --h --m --s</div>
       </div>
 
-      <button class="account-link" id="crateOpenBtn">Browse the record crate</button>
+      <div class="stage-links">
+        <button class="account-link" id="pointsBtn" style="display:none"></button>
+        <button class="account-link" id="crateOpenBtn">Browse the record crate</button>
+      </div>
 
       <div class="volume-row" id="volumeRow" style="display:none">
         <span class="volume-label">VOL</span>
@@ -87,6 +90,12 @@
           <div class="admin-buttons">
             <button class="btn-golive" id="nowPlayingBtn">Update now playing</button>
           </div>
+          <div class="admin-title admin-subtitle" id="queueTitle">Song requests</div>
+          <ul class="request-list" id="requestQueue"></ul>
+          <details class="admin-members" id="membersBox">
+            <summary id="membersCount">Members</summary>
+            <ul class="request-list" id="memberList"></ul>
+          </details>
         </div>
 
         <div class="admin-footer" id="adminFooter" style="display:none">
@@ -187,7 +196,7 @@
         <section class="nav-section" id="navSection-account">
           <h2 class="nav-section-title">Account</h2>
           <div class="account-block" id="accountSignedOut">
-            <p class="nav-text">Sign in to keep your own name in the chat. You can also listen and chat without an account.</p>
+            <p class="nav-text">Sign in to keep your own name in the chat and collect Zulu Points for song requests. You can also listen and chat without an account.</p>
             <button class="btn-golive account-btn" id="googleSignInBtn">Sign in with Google</button>
             <p class="nav-hint">Signing in reloads the page, so press START again afterwards.</p>
           </div>
@@ -200,6 +209,11 @@
             <p class="nav-hint">Other listeners see this name, never your email.</p>
           </form>
           <p class="nav-text" id="accountMsg" role="status"></p>
+          <div class="account-block" id="pointsBlock" style="display:none">
+            <h3 class="points-title"><span id="pointsBalance"></span> Zulu Points</h3>
+            <p class="nav-hint" id="pointsHint"></p>
+            <ul class="request-list" id="myRequests"></ul>
+          </div>
         </section>
 
         <section class="nav-section" id="navSection-contact">
@@ -224,6 +238,6 @@
   </div>
 
   <audio id="remoteAudio" autoplay></audio>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>

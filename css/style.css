@@ -739,10 +739,47 @@ header {
   border-bottom: 1px solid #2a2018;
   overflow-wrap: anywhere;
 }
-.crate-item-size { grid-row: span 4; font-size: 0.75rem; line-height: 1.6; color: var(--amber); }
+.crate-item-size { grid-row: span 5; font-size: 0.75rem; line-height: 1.6; color: var(--amber); }
 .crate-item-artist { font-size: 0.85rem; color: var(--cream); }
 .crate-item-side { font-size: 0.75rem; line-height: 1.5; color: #c9bba5; }
 .crate-item-label { font-size: 0.65rem; letter-spacing: 0.05em; color: #a89580; }
+
+/* ZULU POINTS AND REQUESTS */
+.stage-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 20px; }
+.points-title { font-size: 0.95rem; font-weight: 500; color: var(--amber-light); margin-top: 8px; }
+.request-list { list-style: none; }
+.request-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #2a2018;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--cream);
+  overflow-wrap: anywhere;
+}
+.request-text { flex: 1 1 180px; }
+.request-note { font-size: 0.68rem; color: #a89580; }
+.request-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.request-btn {
+  padding: 6px 10px;
+  background: none;
+  border: 1px solid #3a2a18;
+  border-radius: 4px;
+  color: var(--amber-light);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+.request-btn:hover { border-color: var(--amber); }
+.request-btn:disabled { opacity: 0.5; cursor: default; }
+.crate-item .request-actions { grid-column: 2; align-items: center; margin-top: 4px; }
+.admin-subtitle { margin-top: 10px; }
+.admin-members { font-size: 0.75rem; color: var(--cream); }
+.admin-members summary { cursor: pointer; padding: 6px 0; }
 
 /* RESPONSIVE */
 @media (max-width: 1180px) {
