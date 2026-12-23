@@ -179,6 +179,31 @@ website only plays HTTPS streams.
 5. Reload the `?admin` page. You now see **Update now playing**, and a ✕ next to
    chat messages to delete them.
 
+## 8. Listener accounts (Google sign-in)
+
+Do steps 1–3 before publishing the version of the site that has the Account menu.
+
+1. **Database:** in Supabase **SQL Editor → New query**, paste all of
+   [`supabase/accounts.sql`](../supabase/accounts.sql) and click **Run**.
+2. **Google:** open <https://console.cloud.google.com/auth/overview>, create a
+   project called `ZuluRadio`, and click **Get started**:
+   - **App name:** `ZuluRadio`. **Support email:** yours. **Audience:** External.
+   - In **Audience**, click **Publish app**. Otherwise only test users you list
+     by hand can sign in.
+   - In **Clients → Create client**, choose **Web application** and fill in:
+     - **Authorized JavaScript origins:** `https://doriansky.github.io`
+     - **Authorized redirect URIs:** the callback URL shown on Supabase's Google
+       provider page (`https://<your-project>.supabase.co/auth/v1/callback`)
+   - Click **Create** and keep the **Client ID** and **Client secret** open.
+3. **Supabase:** in **Authentication → Sign In / Providers → Google**, turn it on,
+   paste the Client ID and Client secret, and save. The secret belongs only here:
+   never put it in the website's code or in a chat.
+4. **Test:** on the website open **☰ → Account → Sign in with Google**, choose a
+   name, and send a chat message. Members have a ◉ before their name.
+
+To delete a member's account, remove them in Supabase under **Authentication →
+Users**. Their profile goes too; their old chat messages stay under the same name.
+
 ## Doing a show
 
 1. Start BUTT streaming (step 4.5). Within about 15 seconds the website shows

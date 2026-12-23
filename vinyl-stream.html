@@ -103,7 +103,10 @@
       <div class="chat-messages" id="chatMessages"></div>
       <div class="sticker-picker" id="stickerPicker" style="display:none"></div>
       <div class="chat-input-area">
-        <input type="text" id="chatNick" class="nick-input" maxlength="20" placeholder="Nickname">
+        <div class="nick-row">
+          <input type="text" id="chatNick" class="nick-input" maxlength="20" placeholder="Nickname" aria-label="Nickname">
+          <button class="account-link" id="chatAccountBtn">Sign in</button>
+        </div>
         <div class="chat-row">
           <textarea id="chatMsg" class="msg-input" placeholder="Say something…" rows="1"></textarea>
           <button class="btn-sticker" id="stickerToggle" title="Stickers">🎵</button>
@@ -120,6 +123,7 @@
       <nav class="nav-tabs" id="navTabs">
         <button class="nav-tab active" data-section="schedule">Schedule</button>
         <button class="nav-tab" data-section="past">Past Shows</button>
+        <button class="nav-tab" data-section="account">Account</button>
         <button class="nav-tab" data-section="contact">Contact</button>
         <button class="nav-tab" data-section="about">About</button>
       </nav>
@@ -157,6 +161,24 @@
             </li>
           </ul>
           <p class="nav-hint">Recordings are added here once they're available.</p>
+        </section>
+
+        <section class="nav-section" id="navSection-account">
+          <h2 class="nav-section-title">Account</h2>
+          <div class="account-block" id="accountSignedOut">
+            <p class="nav-text">Sign in to keep your own name in the chat. You can also listen and chat without an account.</p>
+            <button class="btn-golive account-btn" id="googleSignInBtn">Sign in with Google</button>
+            <p class="nav-hint">Signing in reloads the page, so press START again afterwards.</p>
+          </div>
+          <form class="account-block" id="accountSignedIn" style="display:none">
+            <p class="nav-text" id="accountIntro"></p>
+            <label class="nav-hint" for="displayName">Your name in the chat (2 to 20 characters)</label>
+            <input class="admin-input" id="displayName" minlength="2" maxlength="20" autocomplete="off" required>
+            <button class="btn-golive account-btn" type="submit" id="saveNameBtn">Save name</button>
+            <button class="btn-rec account-btn" type="button" id="signOutBtn">Sign out</button>
+            <p class="nav-hint">Other listeners see this name, never your email.</p>
+          </form>
+          <p class="nav-text" id="accountMsg" role="status"></p>
         </section>
 
         <section class="nav-section" id="navSection-contact">
