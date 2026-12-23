@@ -1,6 +1,7 @@
 // ── CONFIG ──────────────────────────────────────────────────────
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin');
 const CFG = window.ZULU_CONFIG || {};
+const RECORDS_URL = 'data/records.json?v=1'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
 const CHAT_HISTORY = 50; // messages loaded when the page opens
@@ -12,6 +13,9 @@ const NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','E
 
 // ── STATE ────────────────────────────────────────────────────────
 let isLive = false;
+let crateRecords = null;    // loaded the first time the Crate is opened
+let crateLoading = false;
+let crateSize = '';
 let isPlaying = false;
 let streamUrl = null;
 let stationTitle = '';   // metadata sent by BUTT, via AzuraCast
@@ -83,6 +87,12 @@ const signOutBtn    = document.getElementById('signOutBtn');
 const menuTrigger   = document.getElementById('menuTrigger');
 const navOverlay    = document.getElementById('navOverlay');
 const navClose      = document.getElementById('navClose');
+const crateOpenBtn  = document.getElementById('crateOpenBtn');
+const crateSearch   = document.getElementById('crateSearch');
+const crateSizes    = document.querySelectorAll('.crate-size');
+const crateLabel    = document.getElementById('crateLabel');
+const crateCount    = document.getElementById('crateCount');
+const crateList     = document.getElementById('crateList');
 const navTabs       = document.querySelectorAll('.nav-tab');
 const navSections   = document.querySelectorAll('.nav-section');
 const navNextShowDateEl = document.getElementById('navNextShowDate');
@@ -237,6 +247,79 @@ function showNavSection(name) {
   navTabs.forEach(function(tab) {
     tab.classList.toggle('active', tab.dataset.section === name);
   });
+  if (name === 'crate') loadCrate();
+}
+
+// ── THE CRATE ────────────────────────────────────────────────────
+function openCrate() {
+  showNavSection('crate');
+  openNav();
+}
+
+// Lower case, no accents, no punctuation: "Son nom c'est" matches "son nom cest"
+function searchKey(text) {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function loadCrate() {
+  if (crateRecords || crateLoading) return;
+  crateLoading = true;
+  crateCount.textContent = 'Loading records…';
+  fetch(RECORDS_URL)
+    .then(function(res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(function(records) {
+      records.forEach(function(r) {
+        r.key = searchKey([r.artist, r.a, r.b, r.label].join(' '));
+      });
+      records.sort(function(x, y) {
+        return x.artist.localeCompare(y.artist) || x.a.localeCompare(y.a);
+      });
+      var labels = Array.from(new Set(records.map(function(r) { return r.label; })));
+      labels.sort(function(x, y) { return x.localeCompare(y); });
+      labels.forEach(function(label) { crateLabel.add(new Option(label, label)); });
+      crateRecords = records;
+      renderCrate();
+    })
+    .catch(function(err) {
+      console.warn('ZuluRadio: could not load the crate', err);
+      crateCount.textContent = 'The records could not be loaded. Open this tab again to retry.';
+    })
+    .then(function() { crateLoading = false; });
+}
+
+function renderCrate() {
+  if (!crateRecords) return;
+  var words = searchKey(crateSearch.value).split(' ');
+  var found = crateRecords.filter(function(r) {
+    return (!crateSize || r.size === crateSize) &&
+           (!crateLabel.value || r.label === crateLabel.value) &&
+           words.every(function(w) { return r.key.indexOf(w) !== -1; });
+  });
+  crateList.replaceChildren.apply(crateList, found.map(crateItem));
+  crateCount.textContent = found.length
+    ? found.length + (found.length === 1 ? ' record' : ' records')
+    : 'No records match. Try a shorter search or another filter.';
+}
+
+function crateItem(r) {
+  var li = document.createElement('li');
+  li.className = 'crate-item';
+  function add(cls, text) {
+    var el = document.createElement('span');
+    el.className = cls;
+    el.textContent = text;
+    li.appendChild(el);
+  }
+  add('crate-item-size', r.size + '"');
+  add('crate-item-artist', r.artist);
+  add('crate-item-side', r.b ? 'A: ' + r.a : r.a);
+  if (r.b) add('crate-item-side', 'B: ' + r.b);
+  add('crate-item-label', r.label);
+  return li;
 }
 
 function renderNavSchedule() {
@@ -709,6 +792,20 @@ function bindEvents() {
 
   volumeSlider.addEventListener('input', function() {
     remoteAudio.volume = parseFloat(volumeSlider.value);
+  });
+
+  crateOpenBtn.addEventListener('click', openCrate);
+  crateSearch.addEventListener('input', renderCrate);
+  crateLabel.addEventListener('change', renderCrate);
+  crateSizes.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      crateSize = btn.dataset.size;
+      crateSizes.forEach(function(b) {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      renderCrate();
+    });
   });
 
   chatAccountBtn.addEventListener('click', openAccount);
