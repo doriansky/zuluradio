@@ -92,13 +92,18 @@ website only plays HTTPS streams.
    - **Streamers/DJs** tab: turn on **Allow Streamers / DJs**, and turn on
      **Record Live Broadcasts** (this is your show archive).
    - **AutoDJ** tab: keep **Liquidsoap** selected. BUTT connects through it, so
-     turning the AutoDJ off would block live shows. With no music uploaded, the
-     station has nothing of its own to play between shows.
+     turning the AutoDJ off would block live shows.
    - **Mount Points / Broadcasting**: keep the default MP3 at 128 or 192 kbps.
 3. **Streamers/DJs → Add Streamer**: pick a username and a strong password
    (e.g. `dorian`). Save.
 4. On the same page open **Connection Information** and note the server,
    port (usually `8005`) and mount point (usually `/`).
+
+5. **Media → Music Files**: upload one MP3, tick it, and add it to the
+   **default** playlist. Then use **Restart Broadcasting**. AzuraCast needs at
+   least one song: without it, its status page stays on "Station Offline" and the
+   website never goes ON AIR. The song repeats on the stream between shows, but
+   website visitors don't hear it, because START only works during a live show.
 
 ### On your Ubuntu machine
 
@@ -106,7 +111,9 @@ website only plays HTTPS streams.
    ```bash
    sudo apt install butt
    ```
-   If that version is old or missing, download the AppImage from <https://danielnoethen.de/butt/>.
+   If it crashes on start ("Segmentation fault"), reset its settings with
+   `mv ~/.buttrc ~/.buttrc.old`, or use the Snap version instead:
+   `sudo snap install butt && sudo snap connect butt:audio-record`.
 2. Plug the record player (through its phono preamp or a USB audio interface)
    into the computer.
 3. Open BUTT → **Settings → Main → Server → ADD**:
@@ -120,6 +127,9 @@ website only plays HTTPS streams.
    - Save.
 4. **Settings → Audio**: choose the audio interface the turntable is plugged into.
    Set codec **MP3** and bitrate **192k**.
+   **No turntable connected yet?** You can stream whatever the laptop plays:
+   `sudo apt install pavucontrol`, start streaming in BUTT, then in pavucontrol's
+   **Recording** tab set BUTT's input to **Monitor of Built-in Audio**.
 5. Play a record, watch BUTT's meters move, then press **▶ (Play)** in BUTT.
    In AzuraCast the station dashboard shows a live DJ connected.
 
@@ -182,6 +192,7 @@ website only plays HTTPS streams.
 | Symptom | Check |
 |---|---|
 | Site never shows ON AIR | Is BUTT connected (AzuraCast dashboard shows a live DJ)? Is `STATION_BASE_URL` exactly `https://…` with no trailing slash? Is the CORS header from step 3.6 set? Browser console (F12) shows `now-playing check failed` if not. |
+| BUTT is connected but the site stays off air | Open `https://zuluradio.duckdns.org/api/nowplaying/zuluradio`. If it says "Station Offline", AzuraCast has no song on record: do step 5 of "In AzuraCast" (upload one MP3 to the default playlist and restart broadcasting). |
 | START does nothing / no sound | Open `https://zuluradio.duckdns.org/listen/zuluradio/radio.mp3` directly; if that's silent, the problem is BUTT or AzuraCast, not the site. |
 | VU meter stays flat but sound plays | The stream isn't sending CORS headers; harmless. |
 | Chat or sign-in says "not configured" | `SUPABASE_URL` / `SUPABASE_KEY` in `js/config.js` are empty or wrong. |
