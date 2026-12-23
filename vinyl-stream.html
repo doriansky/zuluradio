@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=2"></script>
+  <script src="js/config.js?v=3"></script>
 </head>
 <body>
 
@@ -55,6 +55,8 @@
         <div class="countdown-label">Next show in</div>
         <div class="countdown-timer" id="countdownTimer">--d --h --m --s</div>
       </div>
+
+      <button class="account-link" id="crateOpenBtn">Browse the record crate</button>
 
       <div class="volume-row" id="volumeRow" style="display:none">
         <span class="volume-label">VOL</span>
@@ -122,6 +124,7 @@
       <button class="nav-close" id="navClose" aria-label="Close menu">&times;</button>
       <nav class="nav-tabs" id="navTabs">
         <button class="nav-tab active" data-section="schedule">Schedule</button>
+        <button class="nav-tab" data-section="crate">Crate</button>
         <button class="nav-tab" data-section="past">Past Shows</button>
         <button class="nav-tab" data-section="account">Account</button>
         <button class="nav-tab" data-section="contact">Contact</button>
@@ -134,6 +137,24 @@
           <p class="nav-text">Live every Sunday at 20:00 UTC.</p>
           <p class="nav-text">Next show: <span id="navNextShowDate">—</span></p>
           <p class="nav-hint">Schedule subject to change — check back for updates.</p>
+        </section>
+
+        <section class="nav-section" id="navSection-crate">
+          <h2 class="nav-section-title">The Crate</h2>
+          <input class="admin-input" id="crateSearch" type="search" placeholder="Search artist, title or label" aria-label="Search the crate" autocomplete="off">
+          <div class="crate-filters">
+            <div class="crate-sizes" id="crateSizes" role="group" aria-label="Record size">
+              <button class="crate-size active" data-size="" aria-pressed="true">All</button>
+              <button class="crate-size" data-size="7" aria-pressed="false">7"</button>
+              <button class="crate-size" data-size="10" aria-pressed="false">10"</button>
+              <button class="crate-size" data-size="12" aria-pressed="false">12"</button>
+            </div>
+            <select class="admin-input crate-label-select" id="crateLabel" aria-label="Label">
+              <option value="">All labels</option>
+            </select>
+          </div>
+          <p class="crate-count" id="crateCount" role="status"></p>
+          <ul class="crate-list" id="crateList"></ul>
         </section>
 
         <section class="nav-section" id="navSection-past">
@@ -203,6 +224,6 @@
   </div>
 
   <audio id="remoteAudio" autoplay></audio>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>
