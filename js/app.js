@@ -1,7 +1,7 @@
 // ── CONFIG ──────────────────────────────────────────────────────
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin');
 const CFG = window.ZULU_CONFIG || {};
-const RECORDS_URL = 'data/records.json?v=1'; // raise the number when the file changes
+const RECORDS_URL = 'data/records.json?v=2'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
 const REQUEST_COST = 60; // shown to listeners; the real price is in supabase/points.sql
@@ -16,6 +16,8 @@ const NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','E
 let isLive = false;
 let crateRecords = null;    // loaded the first time the Crate is opened
 let crateLoading = false;
+let crateCovers = {};       // record id → Discogs picture address
+let coversLoadedAt = 0;
 let crateSize = '';
 let isPlaying = false;
 let streamUrl = null;
@@ -265,7 +267,7 @@ function showNavSection(name) {
   navTabs.forEach(function(tab) {
     tab.classList.toggle('active', tab.dataset.section === name);
   });
-  if (name === 'crate') loadCrate();
+  if (name === 'crate') { loadCrate(); loadCovers(); }
   if (name === 'account') prepareGoogleButton();
 }
 
@@ -311,6 +313,50 @@ function loadCrate() {
     .then(function() { crateLoading = false; });
 }
 
+// Pictures come from Discogs and may be at most 6 hours old, so the addresses
+// are asked for again when the Crate is opened an hour or more later.
+function loadCovers() {
+  if (!db || Date.now() - coversLoadedAt < 3600000) return;
+  coversLoadedAt = Date.now();
+  db.from('covers').select('record_id, image_url').then(function(res) {
+    if (res.error) { console.warn('ZuluRadio: no pictures', res.error); return; }
+    crateCovers = {};
+    res.data.forEach(function(c) { crateCovers[c.record_id] = c.image_url; });
+    renderCrate();
+  });
+}
+
+// The Discogs picture, or a drawn record when there is none.
+function coverElement(r) {
+  var url = crateCovers[r.id];
+  if (!url || !r.discogs) return drawnRecord(r);
+  var link = document.createElement('a');
+  link.className = 'crate-cover';
+  link.href = discogsPage(r);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  var img = document.createElement('img');
+  img.loading = 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.alt = r.artist + ', ' + r.a + ' on Discogs';
+  img.addEventListener('error', function() { link.replaceWith(drawnRecord(r)); });
+  img.src = url;
+  link.appendChild(img);
+  return link;
+}
+
+function discogsPage(r) { return 'https://www.discogs.com/release/' + r.discogs; }
+
+function drawnRecord(r) {
+  var disc = document.createElement('div');
+  disc.className = 'crate-cover crate-disc size-' + r.size;
+  disc.setAttribute('aria-hidden', 'true');
+  var hash = 0;
+  for (var i = 0; i < r.label.length; i++) hash = (hash * 31 + r.label.charCodeAt(i)) % 360;
+  disc.style.setProperty('--label', 'hsl(' + hash + ', 45%, 42%)'); // same label, same colour
+  return disc;
+}
+
 function renderCrate() {
   if (!crateRecords) return;
   var words = searchKey(crateSearch.value).split(' ');
@@ -334,11 +380,20 @@ function crateItem(r) {
     el.textContent = text;
     li.appendChild(el);
   }
-  add('crate-item-size', r.size + '"');
+  li.appendChild(coverElement(r));
   add('crate-item-artist', r.artist);
   add('crate-item-side', r.b ? 'A: ' + r.a : r.a);
   if (r.b) add('crate-item-side', 'B: ' + r.b);
-  add('crate-item-label', r.label);
+  add('crate-item-label', r.size + '" · ' + r.label);
+  if (r.discogs && crateCovers[r.id]) {
+    var credit = document.createElement('a');
+    credit.className = 'crate-item-credit';
+    credit.href = discogsPage(r);
+    credit.target = '_blank';
+    credit.rel = 'noopener';
+    credit.textContent = 'Data provided by Discogs';
+    li.appendChild(credit);
+  }
   li.appendChild(requestControls(r));
   return li;
 }

@@ -733,13 +733,30 @@ header {
 .crate-list { list-style: none; }
 .crate-item {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 2px 10px;
+  grid-template-columns: 76px 1fr;
+  align-content: start;
+  gap: 2px 14px;
   padding: 12px 0;
   border-bottom: 1px solid #2a2018;
   overflow-wrap: anywhere;
 }
-.crate-item-size { grid-row: span 5; font-size: 0.75rem; line-height: 1.6; color: var(--amber); }
+.crate-item > * { grid-column: 2; }
+.crate-item > .crate-cover { grid-column: 1; grid-row: 1 / span 7; }
+.crate-cover { display: block; width: 76px; height: 76px; }
+.crate-cover img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+.crate-disc {
+  justify-self: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #120f0b 0 5%, var(--label) 6% 36%, transparent 37%),
+    repeating-radial-gradient(circle, #0a0806 0 2px, #1f1a14 3px 4px);
+  border: 1px solid #2a2018;
+}
+.crate-disc.size-10 { width: 66px; height: 66px; }
+.crate-disc.size-7 { width: 54px; height: 54px; }
+.crate-item-credit { font-size: 0.6rem; color: #7a6a55; justify-self: start; }
+.crate-item-credit:hover { color: var(--amber-light); }
+.crate-credit { letter-spacing: 0.03em; color: #7a6a55; }
 .crate-item-artist { font-size: 0.85rem; color: var(--cream); }
 .crate-item-side { font-size: 0.75rem; line-height: 1.5; color: #c9bba5; }
 .crate-item-label { font-size: 0.65rem; letter-spacing: 0.05em; color: #a89580; }
@@ -776,7 +793,7 @@ header {
 }
 .request-btn:hover { border-color: var(--amber); }
 .request-btn:disabled { opacity: 0.5; cursor: default; }
-.crate-item .request-actions { grid-column: 2; align-items: center; margin-top: 4px; }
+.crate-item .request-actions { align-items: center; margin-top: 4px; }
 .admin-subtitle { margin-top: 10px; }
 .admin-members { font-size: 0.75rem; color: var(--cream); }
 .admin-members summary { cursor: pointer; padding: 6px 0; }

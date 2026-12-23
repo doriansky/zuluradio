@@ -222,6 +222,22 @@ Users**. Their profile goes too; their old chat messages stay under the same nam
 Points only count while AzuraCast says the show is live. The website's address for
 AzuraCast is written in `points.sql` too, so change it there if it ever moves.
 
+## 10. Pictures in the Crate (Discogs)
+
+Do this after the new version of the site is published.
+
+1. On Discogs, open <https://www.discogs.com/settings/developers> and click
+   **Generate new token**. Keep it private.
+2. In Supabase **SQL Editor → New query**, run this line with your token in it:
+   `select vault.create_secret('YOUR-TOKEN', 'discogs_token');`
+   Then delete that query, so the token isn't left in the editor.
+3. In another new query, paste all of [`supabase/covers.sql`](../supabase/covers.sql)
+   and click **Run**. The result says how many pictures are ready. The rest load
+   by themselves, about 20 a minute.
+
+To see how it is going, run `select public.refresh_covers();`. Records without a
+picture on Discogs show a drawn record.
+
 ## Doing a show
 
 1. Start BUTT streaming (step 4.5). Within about 15 seconds the website shows
