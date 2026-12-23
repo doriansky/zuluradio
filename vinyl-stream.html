@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
 </head>
 <body>
 
@@ -65,33 +65,40 @@
 
       <div class="admin-panel" id="adminPanel" style="display:none">
         <div class="admin-title">Broadcast Controls</div>
-        <div class="admin-fields">
-          <input class="admin-input" id="adminTitle" placeholder="Track title">
-          <input class="admin-input" id="adminArtist" placeholder="Artist">
+
+        <div class="admin-section" id="adminSignedOut">
+          <div class="admin-hint">Sign in with your admin email. We'll email you a sign-in link.</div>
+          <input class="admin-input" id="adminEmail" type="email" placeholder="you@example.com" autocomplete="email">
+          <button class="btn-golive" id="adminSignInBtn">Send sign-in link</button>
         </div>
-        <div class="admin-source">
-          <div class="admin-source-row">
-            <select id="audioSource" class="admin-select"><option value="">— select audio source —</option></select>
-            <button class="btn-refresh" id="refreshSources" title="Refresh device list">↻</button>
+
+        <div class="admin-section" id="adminNotAdmin" style="display:none">
+          <div class="admin-hint">This account isn't an admin yet. Add its user id to the <code>admins</code> table in Supabase (see docs/setup-guide.md).</div>
+        </div>
+
+        <div class="admin-section" id="adminSignedIn" style="display:none">
+          <div class="admin-hint">To go live, start streaming in BUTT. The page goes ON AIR by itself and AzuraCast records the show.</div>
+          <div class="admin-fields">
+            <input class="admin-input" id="adminTitle" placeholder="Track title" maxlength="200">
+            <input class="admin-input" id="adminArtist" placeholder="Artist" maxlength="200">
           </div>
-          <div class="admin-source-hint" id="sourceHint">Click ↻ to list available audio devices</div>
+          <div class="admin-buttons">
+            <button class="btn-golive" id="nowPlayingBtn">Update now playing</button>
+          </div>
         </div>
-        <div class="admin-buttons">
-          <button class="btn-golive" id="goLiveBtn">Go Live</button>
-          <button class="btn-stop" id="stopBtn" style="display:none">Stop</button>
+
+        <div class="admin-footer" id="adminFooter" style="display:none">
+          <span class="admin-hint" id="adminWho"></span>
+          <button class="btn-rec" id="adminSignOutBtn">Sign out</button>
         </div>
-        <div class="admin-rec">
-          <button class="btn-rec" id="recStartBtn" style="display:none">⏺ Record</button>
-          <button class="btn-rec-stop" id="recStopBtn" style="display:none">⏹ Stop Rec</button>
-          <span class="rec-status" id="recStatus"></span>
-        </div>
+        <div class="admin-hint" id="adminMsg"></div>
       </div>
     </div>
 
     <div class="chat-panel" id="chatPanel" style="display:none">
       <div class="chat-header">
         <div class="chat-title">The Listening Room</div>
-        <div class="chat-subtitle">Live chat — no login required</div>
+        <div class="chat-subtitle">Live chat, no login required</div>
       </div>
       <div class="chat-messages" id="chatMessages"></div>
       <div class="sticker-picker" id="stickerPicker" style="display:none"></div>
