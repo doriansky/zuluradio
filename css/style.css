@@ -745,11 +745,26 @@ header {
 .crate-item-label { font-size: 0.65rem; letter-spacing: 0.05em; color: #a89580; }
 
 /* RESPONSIVE */
+@media (max-width: 1180px) {
+  .motto { display: none; }
+  .header-stage { min-height: 76px; }
+}
 @media (max-width: 768px) {
+  header { grid-template-columns: 1fr auto; }
+  .header-stage { padding: 12px 16px; }
+  .header-chat { padding: 12px 16px 12px 0; border-left: none; }
+  .logo-block { left: 16px; }
+  .logo { font-size: 1.4rem; letter-spacing: 0.08em; }
+  .tagline { font-size: 0.55rem; letter-spacing: 0.12em; }
+  .menu-trigger { right: 14px; }
   .main { grid-template-columns: 1fr; }
   .stage { padding: 24px 20px; }
   .chat-panel { height: 400px; border-top: 1px solid #2a2018; }
   .nav-panel { width: 100%; }
   .nav-tabs { padding: 18px 52px 12px 16px; }
   .nav-content { padding: 20px 16px; }
+}
+@media (max-width: 440px) {
+  /* The turntable is drawn at 380px: shrink it, and take back the empty space */
+  .record-container { transform: scale(0.76); margin: -46px; }
 }
