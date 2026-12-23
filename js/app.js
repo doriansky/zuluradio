@@ -35,6 +35,7 @@ let isAdminUser = false;
 let displayName = null;     // the member's saved name, or null for guests
 let points = null;          // Zulu Points, or null when not a member
 let requestsChannel = null; // live updates for the signed-in user's requests
+let googleButtonState = '';  // '', 'loading' or 'ready'
 let askedForName = false;   // open the "choose a name" form only once per visit
 
 // ── SUPABASE ─────────────────────────────────────────────────────
@@ -85,6 +86,8 @@ const accountSignedIn  = document.getElementById('accountSignedIn');
 const accountIntro  = document.getElementById('accountIntro');
 const accountMsg    = document.getElementById('accountMsg');
 const displayNameEl = document.getElementById('displayName');
+const googleButton  = document.getElementById('googleButton');
+const reloadHint    = document.getElementById('reloadHint');
 const googleSignInBtn = document.getElementById('googleSignInBtn');
 const pointsBtn     = document.getElementById('pointsBtn');
 const pointsBlock   = document.getElementById('pointsBlock');
@@ -263,6 +266,7 @@ function showNavSection(name) {
     tab.classList.toggle('active', tab.dataset.section === name);
   });
   if (name === 'crate') loadCrate();
+  if (name === 'account') prepareGoogleButton();
 }
 
 // ── THE CRATE ────────────────────────────────────────────────────
@@ -713,6 +717,59 @@ function renderAccount() {
   }
   chatNick.readOnly = !!displayName;
   renderPoints();
+  if (document.getElementById('navSection-account').classList.contains('active')) prepareGoogleButton();
+}
+
+// Google's own button signs in through a small window: Google shows this
+// site's address instead of Supabase's, and the music keeps playing. If it
+// can't load, our button below stays and uses the redirect instead.
+function prepareGoogleButton() {
+  if (!db || !CFG.GOOGLE_CLIENT_ID || currentUser || googleButtonState) return;
+  googleButtonState = 'loading';
+  var nonce = crypto.randomUUID();
+  Promise.all([loadGoogleScript(), sha256Hex(nonce)])
+    .then(function(results) {
+      google.accounts.id.initialize({
+        client_id: CFG.GOOGLE_CLIENT_ID,
+        nonce: results[1], // Google gets the hash, Supabase checks it against the original
+        callback: function(response) { finishGoogleSignIn(response.credential, nonce); }
+      });
+      googleButton.replaceChildren();
+      google.accounts.id.renderButton(googleButton, { theme: 'filled_black', size: 'large', text: 'signin_with' });
+      googleSignInBtn.style.display = 'none';
+      reloadHint.style.display = 'none';
+      googleButtonState = 'ready';
+    })
+    .catch(function(err) {
+      console.warn('ZuluRadio: Google button unavailable, using the redirect', err);
+      googleButtonState = '';
+    });
+}
+
+function loadGoogleScript() {
+  if (window.google && google.accounts) return Promise.resolve();
+  return new Promise(function(resolve, reject) {
+    var script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.onload = resolve;
+    script.onerror = function() { reject(new Error('script blocked')); };
+    document.head.appendChild(script);
+  });
+}
+
+function sha256Hex(text) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf) {
+    return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+  });
+}
+
+function finishGoogleSignIn(token, nonce) {
+  accountMsg.textContent = 'Signing in…';
+  googleButtonState = ''; // the next sign-in needs a fresh nonce
+  db.auth.signInWithIdToken({ provider: 'google', token: token, nonce: nonce }).then(function(res) {
+    accountMsg.textContent = res.error ? 'Sign-in failed: ' + res.error.message : '';
+    if (res.error) prepareGoogleButton();
+  });
 }
 
 function signInWithGoogle() {

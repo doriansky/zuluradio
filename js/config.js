@@ -9,6 +9,10 @@ window.ZULU_CONFIG = {
   // How often listeners check whether the show is live (milliseconds)
   NOWPLAYING_POLL_MS: 15000,
 
+  // Google sign-in: the Client ID from Google Cloud (public; never the secret).
+  // Left empty, sign-in still works but Google shows the Supabase address.
+  GOOGLE_CLIENT_ID: '',
+
   // Supabase: Project Settings > API (or "Connect")
   SUPABASE_URL: 'https://lslzupsjcybwihrzjymq.supabase.co',
   SUPABASE_KEY: 'sb_publishable_7FNKsGWnsH-UeU54Ti8BcQ_UOEMV1f2',
