@@ -24,6 +24,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 - `data/records.json` — the record collection shown in the Crate; `id` is permanent, so never renumber or reuse one
 - `supabase/schema.sql` — database tables, row-level security, realtime
 - `supabase/accounts.sql` — member profiles and protected chat names (run after `schema.sql`)
+- `supabase/points.sql` — Zulu Points, song requests, member list for the admin (run after `accounts.sql`)
 - `docs/setup-guide.md` — step-by-step server setup for the owner
 
 **When you change `css/style.css`, `js/config.js` or `js/app.js`, raise the `?v=` number on all three links in `vinyl-stream.html`.** GitHub Pages lets browsers cache files, so without this a returning visitor can get new HTML with an old script.
@@ -43,6 +44,8 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 **Listener accounts:** optional Google sign-in through Supabase Auth (`signInWithGoogle()`); guests can still listen and chat. `profiles` holds only the public display name, readable by its owner. The `chat_set_author` trigger sets `nick`, `user_id`, `created_at` and `is_member` on every message, so the browser can't fake them, and rejects guests using a member's name (`name_taken`).
 
 **The Crate:** a menu tab rather than a page of its own, so the music keeps playing while people browse. `loadCrate()` fetches `data/records.json` on first open; raise `?v=` in `RECORDS_URL` when that file changes.
+
+**Zulu Points:** the database owns every balance. `wallets` and `song_requests` are read-only for the browser; changes go through `earn_points()`, `request_song()` and `handle_request()` (admin). `earn_points()` pays at most once per 55 seconds per member, and only if `show_is_live()` hears from AzuraCast (via the `http` extension, cached 30 seconds) that a DJ is connected. It can't know whether someone really listens; the page only calls it while the audio plays. Requests store the record's `id`, and the page looks up the title in `data/records.json`.
 
 **Chat safety:** messages are rendered with `textContent` only. Stickers render only if they match `EMOJI_STICKERS` or an `IMAGE_STICKERS` src.
 
@@ -73,5 +76,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 | `initAuth()` / `applySession()` | Supabase sign-in state, admin check |
 | `loadCrate()` / `renderCrate()` | Record collection: load once, then search and filter |
 | `renderAccount()` / `saveDisplayName()` | Account panel, member display name |
+| `startEarning()` / `loadPoints()` / `requestControls()` | Points per minute, balance, requesting a record |
+| `loadRequests()` / `loadMembers()` | Own requests, admin request queue and member list |
 | `startVuMeter()` / `stopVuMeter()` | 20-bar Web Audio frequency visualizer |
 | `nextShowDate()` | Returns next Sunday 20:00 UTC as a `Date` object |

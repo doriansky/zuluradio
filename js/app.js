@@ -4,6 +4,7 @@ const CFG = window.ZULU_CONFIG || {};
 const RECORDS_URL = 'data/records.json?v=1'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
+const REQUEST_COST = 60; // shown to listeners; the real price is in supabase/points.sql
 const CHAT_HISTORY = 50; // messages loaded when the page opens
 const EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
                         '❤️','🔥','👏','🙌','💯','✨','🎉','😍','🤘','🕺'];
@@ -32,6 +33,8 @@ let reconnectTimer = null;
 let currentUser = null;
 let isAdminUser = false;
 let displayName = null;     // the member's saved name, or null for guests
+let points = null;          // Zulu Points, or null when not a member
+let requestsChannel = null; // live updates for the signed-in user's requests
 let askedForName = false;   // open the "choose a name" form only once per visit
 
 // ── SUPABASE ─────────────────────────────────────────────────────
@@ -83,6 +86,16 @@ const accountIntro  = document.getElementById('accountIntro');
 const accountMsg    = document.getElementById('accountMsg');
 const displayNameEl = document.getElementById('displayName');
 const googleSignInBtn = document.getElementById('googleSignInBtn');
+const pointsBtn     = document.getElementById('pointsBtn');
+const pointsBlock   = document.getElementById('pointsBlock');
+const pointsBalance = document.getElementById('pointsBalance');
+const pointsHint    = document.getElementById('pointsHint');
+const myRequests    = document.getElementById('myRequests');
+const queueTitle    = document.getElementById('queueTitle');
+const requestQueue  = document.getElementById('requestQueue');
+const membersBox    = document.getElementById('membersBox');
+const membersCount  = document.getElementById('membersCount');
+const memberList    = document.getElementById('memberList');
 const signOutBtn    = document.getElementById('signOutBtn');
 const menuTrigger   = document.getElementById('menuTrigger');
 const navOverlay    = document.getElementById('navOverlay');
@@ -107,6 +120,8 @@ pollNowPlaying();
 subscribeToShowState();
 subscribeToChat();
 initAuth();
+renderPoints();
+startEarning();
 bindEvents();
 renderNavSchedule();
 
@@ -283,6 +298,7 @@ function loadCrate() {
       labels.forEach(function(label) { crateLabel.add(new Option(label, label)); });
       crateRecords = records;
       renderCrate();
+      loadRequests(); // requests only store the record's id
     })
     .catch(function(err) {
       console.warn('ZuluRadio: could not load the crate', err);
@@ -319,6 +335,7 @@ function crateItem(r) {
   add('crate-item-side', r.b ? 'A: ' + r.a : r.a);
   if (r.b) add('crate-item-side', 'B: ' + r.b);
   add('crate-item-label', r.label);
+  li.appendChild(requestControls(r));
   return li;
 }
 
@@ -634,11 +651,14 @@ function showSignInError() {
 
 function applySession(session) {
   var user = session ? session.user : null;
-  if (!user || !currentUser || user.id !== currentUser.id) {
+  var changed = !user || !currentUser || user.id !== currentUser.id;
+  if (changed) {
     isAdminUser = false;
     displayName = null;
+    points = null;
   }
   currentUser = user;
+  if (changed) followRequests();
   renderAccount();
   renderAdmin();
   if (!user) return;
@@ -653,6 +673,7 @@ function applySession(session) {
       }
       displayName = res.data ? res.data.display_name : null;
       renderAccount();
+      loadPoints();
       if (!displayName && !askedForName && !IS_ADMIN) { askedForName = true; openAccount(); }
     });
 
@@ -662,7 +683,10 @@ function applySession(session) {
       var wasAdmin = isAdminUser;
       isAdminUser = !!res.data;
       renderAdmin();
-      if (isAdminUser && !wasAdmin) addDeleteButtons();
+      if (isAdminUser && !wasAdmin) {
+        addDeleteButtons();
+        if (IS_ADMIN) { loadRequests(); loadMembers(); }
+      }
     });
 }
 
@@ -688,6 +712,7 @@ function renderAccount() {
     initNickname();
   }
   chatNick.readOnly = !!displayName;
+  renderPoints();
 }
 
 function signInWithGoogle() {
@@ -722,6 +747,7 @@ function saveDisplayName(e) {
     displayName = res.data.display_name;
     renderAccount();
     accountMsg.textContent = 'Saved.';
+    loadPoints();
   });
 }
 
@@ -778,6 +804,205 @@ function updateNowPlaying() {
     });
 }
 
+// ── ZULU POINTS AND SONG REQUESTS ────────────────────────────────
+// The database counts, spends and refunds points (supabase/points.sql).
+// The page only asks and shows the result.
+function loadPoints() {
+  if (!displayName) return;
+  var user = currentUser;
+  db.from('wallets').select('points').eq('user_id', user.id).maybeSingle()
+    .then(function(res) {
+      if (!currentUser || currentUser.id !== user.id) return;
+      if (res.error) { console.warn('ZuluRadio: could not load points', res.error); return; }
+      setPoints(res.data ? res.data.points : null);
+      loadRequests();
+    });
+}
+
+function setPoints(value) {
+  points = value;
+  renderPoints();
+}
+
+function renderPoints() {
+  pointsBtn.style.display = db && (!currentUser || points !== null) ? '' : 'none';
+  pointsBtn.textContent = points === null ? 'Sign in to collect Zulu Points' : points + ' Zulu Points';
+  pointsBlock.style.display = points === null ? 'none' : 'flex';
+  pointsBalance.textContent = points === null ? '' : points;
+  pointsHint.textContent = 'You earn 1 point for every minute you listen to a live show. ' +
+    'A song request from the Crate costs ' + REQUEST_COST + '.';
+}
+
+function startEarning() {
+  setInterval(function() {
+    if (!isLive || !isPlaying || remoteAudio.paused || points === null) return;
+    var user = currentUser;
+    db.rpc('earn_points').then(function(res) {
+      if (!currentUser || currentUser.id !== user.id) return;
+      if (res.error) { console.warn('ZuluRadio: no point this minute', res.error); return; }
+      if (res.data !== null) setPoints(res.data);
+    });
+  }, 60000);
+}
+
+function requestButton(text, onClick) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'request-btn';
+  btn.textContent = text;
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
+// The "Request" button under a record. The second click, on a side, confirms.
+function requestControls(r) {
+  var box = document.createElement('div');
+  box.className = 'request-actions';
+  function showNote(text) {
+    var note = document.createElement('span');
+    note.className = 'request-note';
+    note.setAttribute('role', 'status');
+    note.textContent = text;
+    box.replaceChildren(note);
+  }
+  function send(side) {
+    showNote('Sending…');
+    var user = currentUser;
+    db.rpc('request_song', { p_record_id: r.id, p_side: side }).then(function(res) {
+      if (!currentUser || currentUser.id !== user.id) return;
+      if (res.error) {
+        showNote(res.error.message === 'not_enough_points' ? 'You don\'t have enough points yet.'
+          : res.error.code === '23505' ? 'You already requested this one. It\'s waiting for the DJ.'
+          : 'Not sent: ' + res.error.message);
+        return;
+      }
+      setPoints(res.data);
+      showNote('Requested! You can follow it under Account.');
+      loadRequests();
+    });
+  }
+  function reset() { box.replaceChildren(requestButton('Request', ask)); }
+  function ask() {
+    if (points === null) {
+      accountMsg.textContent = currentUser ? 'Choose a name first, then you can request songs.'
+                                           : 'Sign in first, then you can request songs.';
+      openAccount();
+      return;
+    }
+    if (points < REQUEST_COST) {
+      showNote('A request costs ' + REQUEST_COST + ' points. You have ' + points + '.');
+      return;
+    }
+    var price = ' for ' + REQUEST_COST + ' points';
+    var choices = r.b
+      ? [requestButton('Side A' + price, function() { send('A'); }),
+         requestButton('Side B' + price, function() { send('B'); })]
+      : [requestButton('Request' + price, function() { send(''); })];
+    box.replaceChildren.apply(box, choices.concat(requestButton('Cancel', reset)));
+  }
+  reset();
+  return box;
+}
+
+function followRequests() {
+  if (requestsChannel) { db.removeChannel(requestsChannel); requestsChannel = null; }
+  myRequests.replaceChildren();
+  requestQueue.replaceChildren();
+  memberList.replaceChildren();
+  if (!currentUser) return;
+  requestsChannel = db.channel('song_requests')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'song_requests' },
+        function() { loadPoints(); if (IS_ADMIN && isAdminUser) loadRequests(); })
+    .subscribe();
+}
+
+function loadRequests() {
+  if (!currentUser) return;
+  var user = currentUser;
+  if (points !== null) {
+    db.from('song_requests').select('*').eq('user_id', user.id)
+      .order('created_at', { ascending: false }).limit(10)
+      .then(function(res) {
+        if (res.error || !currentUser || currentUser.id !== user.id) return;
+        showRequests(myRequests, res.data, myRequestItem);
+      });
+  }
+  if (IS_ADMIN && isAdminUser) {
+    db.from('song_requests').select('*').eq('status', 'pending')
+      .order('created_at', { ascending: true })
+      .then(function(res) {
+        if (!currentUser || currentUser.id !== user.id) return;
+        if (res.error) {
+          queueTitle.textContent = 'Song requests are not set up yet';
+          return;
+        }
+        queueTitle.textContent = 'Song requests (' + res.data.length + ')';
+        showRequests(requestQueue, res.data, queueItem);
+      });
+  }
+}
+
+function showRequests(list, requests, makeItem) {
+  if (requests.length && !crateRecords) loadCrate(); // calls loadRequests() again when ready
+  list.replaceChildren.apply(list, requests.map(makeItem));
+}
+
+function requestTitle(req) {
+  var r = (crateRecords || []).find(function(rec) { return rec.id === req.record_id; });
+  if (!r) return 'Record no. ' + req.record_id + (req.side ? ', side ' + req.side : '');
+  return r.artist + ': ' + r.a + (r.b ? ' / ' + r.b : '') +
+    ' (' + r.label + ', ' + r.size + '"' + (req.side ? ', side ' + req.side : '') + ')';
+}
+
+function listItem(text, note) {
+  var li = document.createElement('li');
+  li.className = 'request-item';
+  var main = document.createElement('span');
+  main.className = 'request-text';
+  main.textContent = text;
+  var small = document.createElement('span');
+  small.className = 'request-note';
+  small.textContent = note;
+  li.append(main, small);
+  return li;
+}
+
+function myRequestItem(req) {
+  return listItem(requestTitle(req),
+    { pending: 'Waiting', played: 'Played', declined: 'Declined, points returned' }[req.status]);
+}
+
+function queueItem(req) {
+  var li = listItem(requestTitle(req), 'from ' + req.display_name);
+  var actions = document.createElement('div');
+  actions.className = 'request-actions';
+  function handle(status) {
+    actions.querySelectorAll('button').forEach(function(b) { b.disabled = true; });
+    db.rpc('handle_request', { p_id: req.id, p_status: status }).then(function(res) {
+      adminMsg.textContent = res.error && res.error.message !== 'already_handled'
+        ? 'Not saved: ' + res.error.message : '';
+      loadPoints();
+      loadRequests();
+    });
+  }
+  actions.append(requestButton('Played', function() { handle('played'); }),
+                 requestButton('Decline', function() { handle('declined'); }));
+  li.appendChild(actions);
+  return li;
+}
+
+function loadMembers() {
+  var user = currentUser;
+  db.rpc('admin_members').then(function(res) {
+    if (res.error || !currentUser || currentUser.id !== user.id) return;
+    membersCount.textContent = 'Members (' + res.data.length + ')';
+    memberList.replaceChildren.apply(memberList, res.data.map(function(m) {
+      return listItem(m.display_name, 'joined ' + new Date(m.joined_at).toLocaleDateString() +
+        ', ' + (m.points === null ? 0 : m.points) + ' points');
+    }));
+  });
+}
+
 // ── EVENT BINDINGS ────────────────────────────────────────────────
 function bindEvents() {
   startBtn.addEventListener('click', function() {
@@ -809,6 +1034,7 @@ function bindEvents() {
   });
 
   chatAccountBtn.addEventListener('click', openAccount);
+  pointsBtn.addEventListener('click', openAccount);
   googleSignInBtn.addEventListener('click', signInWithGoogle);
   accountSignedIn.addEventListener('submit', saveDisplayName);
   signOutBtn.addEventListener('click', signOut);
@@ -817,6 +1043,7 @@ function bindEvents() {
     adminSignInBtn.addEventListener('click', sendSignInLink);
     adminSignOutBtn.addEventListener('click', signOut);
     nowPlayingBtn.addEventListener('click', updateNowPlaying);
+    membersBox.addEventListener('toggle', function() { if (membersBox.open && isAdminUser) loadMembers(); });
   }
 
   chatMsg.addEventListener('keydown', function(e) {

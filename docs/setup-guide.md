@@ -204,6 +204,21 @@ Do steps 1–3 before publishing the version of the site that has the Account me
 To delete a member's account, remove them in Supabase under **Authentication →
 Users**. Their profile goes too; their old chat messages stay under the same name.
 
+## 9. Zulu Points and song requests
+
+1. In Supabase **SQL Editor → New query**, paste all of
+   [`supabase/points.sql`](../supabase/points.sql) and click **Run**. Do this
+   before publishing the version of the site that shows points.
+2. Members start with 50 points and earn 1 for each minute they listen to a live
+   show. A request from the Crate costs 60. To change the numbers, see the top of
+   `points.sql`.
+3. On your admin page, **Song requests** lists what listeners asked for, oldest
+   first. **Played** closes a request; **Decline** closes it and returns the
+   points. **Members** shows who has registered.
+
+Points only count while AzuraCast says the show is live. The website's address for
+AzuraCast is written in `points.sql` too, so change it there if it ever moves.
+
 ## Doing a show
 
 1. Start BUTT streaming (step 4.5). Within about 15 seconds the website shows
