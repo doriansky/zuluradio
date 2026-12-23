@@ -27,6 +27,8 @@ let reconnectTries = 0;
 let reconnectTimer = null;
 let currentUser = null;
 let isAdminUser = false;
+let displayName = null;     // the member's saved name, or null for guests
+let askedForName = false;   // open the "choose a name" form only once per visit
 
 // ── SUPABASE ─────────────────────────────────────────────────────
 const db = (CFG.SUPABASE_URL && CFG.SUPABASE_KEY && window.supabase)
@@ -70,6 +72,14 @@ const adminSignOutBtn = document.getElementById('adminSignOutBtn');
 const adminTitleEl  = document.getElementById('adminTitle');
 const adminArtistEl = document.getElementById('adminArtist');
 const nowPlayingBtn = document.getElementById('nowPlayingBtn');
+const chatAccountBtn= document.getElementById('chatAccountBtn');
+const accountSignedOut = document.getElementById('accountSignedOut');
+const accountSignedIn  = document.getElementById('accountSignedIn');
+const accountIntro  = document.getElementById('accountIntro');
+const accountMsg    = document.getElementById('accountMsg');
+const displayNameEl = document.getElementById('displayName');
+const googleSignInBtn = document.getElementById('googleSignInBtn');
+const signOutBtn    = document.getElementById('signOutBtn');
 const menuTrigger   = document.getElementById('menuTrigger');
 const navOverlay    = document.getElementById('navOverlay');
 const navClose      = document.getElementById('navClose');
@@ -370,7 +380,7 @@ function initNickname() {
 function subscribeToChat() {
   if (!db) return;
   db.from('chat_messages')
-    .select('id, created_at, nick, body, sticker')
+    .select('*')
     .order('created_at', { ascending: false })
     .limit(CHAT_HISTORY)
     .then(function(res) {
@@ -399,8 +409,9 @@ function appendMessage(msg) {
   var header = document.createElement('div');
   header.className = 'msg-header';
   var nick = document.createElement('span');
-  nick.className = 'msg-nick';
+  nick.className = 'msg-nick' + (msg.is_member ? ' member' : '');
   nick.textContent = msg.nick;
+  if (msg.is_member) nick.title = 'Member';
   var time = document.createElement('span');
   time.className = 'msg-time';
   time.textContent = formatTime(msg.created_at);
@@ -468,11 +479,16 @@ function removeMessage(id) {
 function sendMessage(body, sticker) {
   if (!db) { setStatus('Chat is not set up yet.'); return; }
   var nick = (chatNick.value.trim() || 'Listener').slice(0, 20);
-  localStorage.setItem('zulu-nick', nick);
+  if (!displayName) localStorage.setItem('zulu-nick', nick);
   db.from('chat_messages')
     .insert({ nick: nick, body: (body || '').slice(0, 500), sticker: sticker || null })
     .then(function(res) {
-      if (res.error) { console.warn('ZuluRadio: send failed', res.error); setStatus('Message not sent.'); }
+      if (!res.error) { setStatus(''); return; }
+      console.warn('ZuluRadio: send failed', res.error);
+      if (body && !chatMsg.value) chatMsg.value = body; // don't lose what they typed
+      setStatus(/name_taken/.test(res.error.message)
+        ? 'That nickname belongs to a member. Please pick another.'
+        : 'Message not sent.');
     });
 }
 
@@ -507,7 +523,8 @@ function buildStickerPicker() {
   });
 }
 
-// ── ADMIN SIGN-IN (Supabase Auth) ────────────────────────────────
+// ── SIGN-IN (Supabase Auth) ──────────────────────────────────────
+// Listeners sign in with Google; the admin can also use an email link.
 // Only accounts listed in the `admins` table may change the now-playing
 // text or delete chat messages. The database enforces this, not the page.
 function initAuth() {
@@ -515,20 +532,119 @@ function initAuth() {
     if (IS_ADMIN) adminMsg.textContent = 'Supabase is not configured in js/config.js.';
     return;
   }
-  db.auth.getSession().then(function(res) { applySession(res.data.session); });
-  db.auth.onAuthStateChange(function(_event, session) { applySession(session); });
+  showSignInError();
+  // Fires once on load and again on every change. The timeout is needed
+  // because supabase-js must not be called from inside this callback.
+  db.auth.onAuthStateChange(function(_event, session) {
+    setTimeout(function() { applySession(session); }, 0);
+  });
+}
+
+// Google and Supabase report a failed sign-in in the page address.
+function showSignInError() {
+  var params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+  var error = params.get('error_description') || params.get('error');
+  if (!error) return;
+  accountMsg.textContent = 'Sign-in failed: ' + error;
+  openAccount();
 }
 
 function applySession(session) {
-  currentUser = session ? session.user : null;
-  if (!currentUser) { isAdminUser = false; renderAdmin(); return; }
-  db.from('admins').select('user_id').eq('user_id', currentUser.id).maybeSingle()
+  var user = session ? session.user : null;
+  if (!user || !currentUser || user.id !== currentUser.id) {
+    isAdminUser = false;
+    displayName = null;
+  }
+  currentUser = user;
+  renderAccount();
+  renderAdmin();
+  if (!user) return;
+
+  db.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle()
     .then(function(res) {
+      if (!currentUser || currentUser.id !== user.id) return; // signed out meanwhile
+      if (res.error) {
+        console.warn('ZuluRadio: could not load the profile', res.error);
+        accountMsg.textContent = 'Could not load your account. Please reload the page.';
+        return;
+      }
+      displayName = res.data ? res.data.display_name : null;
+      renderAccount();
+      if (!displayName && !askedForName && !IS_ADMIN) { askedForName = true; openAccount(); }
+    });
+
+  db.from('admins').select('user_id').eq('user_id', user.id).maybeSingle()
+    .then(function(res) {
+      if (!currentUser || currentUser.id !== user.id) return;
       var wasAdmin = isAdminUser;
       isAdminUser = !!res.data;
       renderAdmin();
       if (isAdminUser && !wasAdmin) addDeleteButtons();
     });
+}
+
+// ── LISTENER ACCOUNT ─────────────────────────────────────────────
+function openAccount() {
+  showNavSection('account');
+  openNav();
+}
+
+function renderAccount() {
+  accountSignedOut.style.display = currentUser ? 'none' : 'flex';
+  accountSignedIn.style.display = currentUser ? 'flex' : 'none';
+  chatAccountBtn.textContent = currentUser ? 'Account' : 'Sign in';
+  accountIntro.textContent = displayName
+    ? 'You are signed in as ' + displayName + '.'
+    : 'Welcome! Choose the name other listeners will see.';
+  if (document.activeElement !== displayNameEl) displayNameEl.value = displayName || '';
+
+  if (displayName) {
+    chatNick.value = displayName;
+  } else if (chatNick.readOnly) { // just signed out: back to a guest name
+    chatNick.value = '';
+    initNickname();
+  }
+  chatNick.readOnly = !!displayName;
+}
+
+function signInWithGoogle() {
+  if (!db) { accountMsg.textContent = 'Sign-in is not set up yet.'; return; }
+  accountMsg.textContent = 'Opening Google…';
+  db.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname + (IS_ADMIN ? '?admin' : '') }
+  }).then(function(res) {
+    if (res.error) accountMsg.textContent = 'Sign-in failed: ' + res.error.message;
+  });
+}
+
+function saveDisplayName(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+  var user = currentUser;
+  var name = displayNameEl.value.trim();
+  if (name.length < 2) { accountMsg.textContent = 'Please use at least 2 characters.'; return; }
+  accountMsg.textContent = 'Saving…';
+  var query = displayName
+    ? db.from('profiles').update({ display_name: name }).eq('user_id', user.id)
+    : db.from('profiles').insert({ user_id: user.id, display_name: name });
+  query.select('display_name').single().then(function(res) {
+    if (!currentUser || currentUser.id !== user.id) return;
+    if (res.error) {
+      accountMsg.textContent = res.error.code === '23505'
+        ? 'That name is already taken. Please try another.'
+        : 'Not saved: ' + res.error.message;
+      return;
+    }
+    displayName = res.data.display_name;
+    renderAccount();
+    accountMsg.textContent = 'Saved.';
+  });
+}
+
+function signOut() {
+  accountMsg.textContent = '';
+  db.auth.signOut();
 }
 
 function addDeleteButtons() {
@@ -595,9 +711,14 @@ function bindEvents() {
     remoteAudio.volume = parseFloat(volumeSlider.value);
   });
 
+  chatAccountBtn.addEventListener('click', openAccount);
+  googleSignInBtn.addEventListener('click', signInWithGoogle);
+  accountSignedIn.addEventListener('submit', saveDisplayName);
+  signOutBtn.addEventListener('click', signOut);
+
   if (IS_ADMIN && db) {
     adminSignInBtn.addEventListener('click', sendSignInLink);
-    adminSignOutBtn.addEventListener('click', function() { db.auth.signOut(); });
+    adminSignOutBtn.addEventListener('click', signOut);
     nowPlayingBtn.addEventListener('click', updateNowPlaying);
   }
 

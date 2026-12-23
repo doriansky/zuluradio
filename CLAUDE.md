@@ -22,6 +22,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 - `js/config.js` — station and Supabase settings (public values only)
 - `js/app.js` — all application logic
 - `supabase/schema.sql` — database tables, row-level security, realtime
+- `supabase/accounts.sql` — member profiles and protected chat names (run after `schema.sql`)
 - `docs/setup-guide.md` — step-by-step server setup for the owner
 
 ### External Services
@@ -35,6 +36,8 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 **Live detection:** listeners poll AzuraCast's `/api/nowplaying/{station}` every `NOWPLAYING_POLL_MS`. `live.is_live` (a DJ connected) drives `onAirOn` / `onAirOff`, and `station.listen_url` is the stream URL. A crashed broadcaster drops off air automatically.
 
 **Admin panel:** shown with the `?admin` URL parameter, but powers come from the database: only users in `public.admins` can update `show_state` or delete chat messages (RLS via `public.is_admin()`).
+
+**Listener accounts:** optional Google sign-in through Supabase Auth (`signInWithGoogle()`); guests can still listen and chat. `profiles` holds only the public display name, readable by its owner. The `chat_set_author` trigger sets `nick`, `user_id`, `created_at` and `is_member` on every message, so the browser can't fake them, and rejects guests using a member's name (`name_taken`).
 
 **Chat safety:** messages are rendered with `textContent` only. Stickers render only if they match `EMOJI_STICKERS` or an `IMAGE_STICKERS` src.
 
@@ -63,5 +66,6 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 | `subscribeToShowState()` | Loads and follows the admin's now-playing text |
 | `subscribeToChat()` / `appendMessage()` | Chat history + realtime, safe DOM rendering |
 | `initAuth()` / `applySession()` | Supabase sign-in state, admin check |
+| `renderAccount()` / `saveDisplayName()` | Account panel, member display name |
 | `startVuMeter()` / `stopVuMeter()` | 20-bar Web Audio frequency visualizer |
 | `nextShowDate()` | Returns next Sunday 20:00 UTC as a `Date` object |
