@@ -25,6 +25,8 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 - `supabase/accounts.sql` — member profiles and protected chat names (run after `schema.sql`)
 - `docs/setup-guide.md` — step-by-step server setup for the owner
 
+**When you change `css/style.css`, `js/config.js` or `js/app.js`, raise the `?v=` number on all three links in `vinyl-stream.html`.** GitHub Pages lets browsers cache files, so without this a returning visitor can get new HTML with an old script.
+
 ### External Services
 
 - **AzuraCast** (Icecast) on a VPS — the audio stream. The broadcaster streams with BUTT from Ubuntu; the site never captures audio itself.
