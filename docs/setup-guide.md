@@ -91,8 +91,9 @@ website only plays HTTPS streams.
 2. In the station's **Profile → Edit Profile**:
    - **Streamers/DJs** tab: turn on **Allow Streamers / DJs**, and turn on
      **Record Live Broadcasts** (this is your show archive).
-   - **AutoDJ** tab: turn the AutoDJ off, or leave it with no playlists, so the
-     stream is silent between shows.
+   - **AutoDJ** tab: keep **Liquidsoap** selected. BUTT connects through it, so
+     turning the AutoDJ off would block live shows. With no music uploaded, the
+     station has nothing of its own to play between shows.
    - **Mount Points / Broadcasting**: keep the default MP3 at 128 or 192 kbps.
 3. **Streamers/DJs → Add Streamer**: pick a username and a strong password
    (e.g. `dorian`). Save.
