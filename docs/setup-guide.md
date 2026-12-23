@@ -198,7 +198,10 @@ Do steps 1–3 before publishing the version of the site that has the Account me
 3. **Supabase:** in **Authentication → Sign In / Providers → Google**, turn it on,
    paste the Client ID and Client secret, and save. The secret belongs only here:
    never put it in the website's code or in a chat.
-4. **Test:** on the website open **☰ → Account → Sign in with Google**, choose a
+4. **Website:** put the Client ID (not the secret) in `GOOGLE_CLIENT_ID` in
+   `js/config.js`. Google then shows the website's address instead of the
+   Supabase one.
+5. **Test:** on the website open **☰ → Account → Sign in with Google**, choose a
    name, and send a chat message. Members have a ◉ before their name.
 
 To delete a member's account, remove them in Supabase under **Authentication →

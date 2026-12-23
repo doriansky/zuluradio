@@ -41,7 +41,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 
 **Admin panel:** shown with the `?admin` URL parameter, but powers come from the database: only users in `public.admins` can update `show_state` or delete chat messages (RLS via `public.is_admin()`).
 
-**Listener accounts:** optional Google sign-in through Supabase Auth (`signInWithGoogle()`); guests can still listen and chat. `profiles` holds only the public display name, readable by its owner. The `chat_set_author` trigger sets `nick`, `user_id`, `created_at` and `is_member` on every message, so the browser can't fake them, and rejects guests using a member's name (`name_taken`).
+**Listener accounts:** optional Google sign-in through Supabase Auth. With `GOOGLE_CLIENT_ID` set, `prepareGoogleButton()` shows Google's own button (popup, so the music keeps playing and Google shows this site's address); `signInWithGoogle()` is the redirect fallback; guests can still listen and chat. `profiles` holds only the public display name, readable by its owner. The `chat_set_author` trigger sets `nick`, `user_id`, `created_at` and `is_member` on every message, so the browser can't fake them, and rejects guests using a member's name (`name_taken`).
 
 **The Crate:** a menu tab rather than a page of its own, so the music keeps playing while people browse. `loadCrate()` fetches `data/records.json` on first open; raise `?v=` in `RECORDS_URL` when that file changes.
 

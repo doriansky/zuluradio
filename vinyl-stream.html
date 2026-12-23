@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=5"></script>
+  <script src="js/config.js?v=6"></script>
 </head>
 <body>
 
@@ -198,7 +198,8 @@
           <div class="account-block" id="accountSignedOut">
             <p class="nav-text">Sign in to keep your own name in the chat and collect Zulu Points for song requests. You can also listen and chat without an account.</p>
             <button class="btn-golive account-btn" id="googleSignInBtn">Sign in with Google</button>
-            <p class="nav-hint">Signing in reloads the page, so press START again afterwards.</p>
+            <div id="googleButton"></div>
+            <p class="nav-hint" id="reloadHint">Signing in reloads the page, so press START again afterwards.</p>
           </div>
           <form class="account-block" id="accountSignedIn" style="display:none">
             <p class="nav-text" id="accountIntro"></p>
@@ -238,6 +239,6 @@
   </div>
 
   <audio id="remoteAudio" autoplay></audio>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
