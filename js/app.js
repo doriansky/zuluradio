@@ -1,7 +1,7 @@
 // ── CONFIG ──────────────────────────────────────────────────────
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin');
 const CFG = window.ZULU_CONFIG || {};
-const RECORDS_URL = 'data/records.json?v=3'; // raise the number when the file changes
+const RECORDS_URL = 'data/records.json?v=4'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
 const REQUEST_COST = 60; // shown to listeners; the real price is in supabase/points.sql
