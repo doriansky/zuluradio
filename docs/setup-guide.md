@@ -236,7 +236,8 @@ Do this after the new version of the site is published.
    by themselves, about 20 a minute.
 
 To see how it is going, run `select public.refresh_covers();`. Records without a
-picture on Discogs show a drawn record.
+picture on Discogs show a drawn record, unless they have a photo of your own in
+`data/photos/`.
 
 ## Doing a show
 

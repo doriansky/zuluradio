@@ -46,7 +46,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 
 **The Crate:** a menu tab rather than a page of its own, so the music keeps playing while people browse. `loadCrate()` fetches `data/records.json` on first open; raise `?v=` in `RECORDS_URL` when that file changes.
 
-**Crate pictures:** `discogs` in `data/records.json` is the Discogs release number. Discogs' API terms forbid showing its images more than 6 hours after fetching and require a link to the release, so never commit its images. `refresh_covers()` (pg_cron, every minute) renews the image addresses in `covers` every 3 hours and picks up new records from the published `records.json` every hour; the token is in Supabase Vault. Records without a picture get a drawn disc (`drawnRecord()`).
+**Crate pictures:** `discogs` in `data/records.json` is the Discogs release number. Discogs' API terms forbid showing its images more than 6 hours after fetching and require a link to the release, so never commit its images. `refresh_covers()` (pg_cron, every minute) renews the image addresses in `covers` every 3 hours and picks up new records from the published `records.json` every hour; the token is in Supabase Vault. A record with `photo` (a file in `data/photos/`, named by record id, 300 px square) shows the owner's own picture instead of the Discogs one. Records without a picture get a drawn disc (`drawnRecord()`).
 
 **Zulu Points:** the database owns every balance. `wallets` and `song_requests` are read-only for the browser; changes go through `earn_points()`, `request_song()` and `handle_request()` (admin). `earn_points()` pays at most once per 55 seconds per member, and only if `show_is_live()` hears from AzuraCast (via the `http` extension, cached 30 seconds) that a DJ is connected. It can't know whether someone really listens; the page only calls it while the audio plays. Requests store the record's `id`, and the page looks up the title in `data/records.json`.
 
@@ -78,7 +78,7 @@ No build step, no package manager. Hosted on GitHub Pages (`index.html` redirect
 | `subscribeToChat()` / `appendMessage()` | Chat history + realtime, safe DOM rendering |
 | `initAuth()` / `applySession()` | Supabase sign-in state, admin check |
 | `loadCrate()` / `renderCrate()` | Record collection: load once, then search and filter |
-| `loadCovers()` / `coverElement()` | Discogs picture, or a drawn record |
+| `loadCovers()` / `coverElement()` | The owner's photo, the Discogs picture, or a drawn record |
 | `renderAccount()` / `saveDisplayName()` | Account panel, member display name |
 | `startEarning()` / `loadPoints()` / `requestControls()` | Points per minute, balance, requesting a record |
 | `loadRequests()` / `loadMembers()` | Own requests, admin request queue and member list |
