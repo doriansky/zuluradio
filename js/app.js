@@ -1,7 +1,7 @@
 // ── CONFIG ──────────────────────────────────────────────────────
 const IS_ADMIN = new URLSearchParams(window.location.search).has('admin');
 const CFG = window.ZULU_CONFIG || {};
-const RECORDS_URL = 'data/records.json?v=2'; // raise the number when the file changes
+const RECORDS_URL = 'data/records.json?v=3'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
 const REQUEST_COST = 60; // shown to listeners; the real price is in supabase/points.sql
@@ -328,6 +328,7 @@ function loadCovers() {
 
 // The Discogs picture, or a drawn record when there is none.
 function coverElement(r) {
+  if (r.photo) return photoElement(r);
   var url = crateCovers[r.id];
   if (!url || !r.discogs) return drawnRecord(r);
   var link = document.createElement('a');
@@ -346,6 +347,18 @@ function coverElement(r) {
 }
 
 function discogsPage(r) { return 'https://www.discogs.com/release/' + r.discogs; }
+
+function photoElement(r) {
+  var box = document.createElement('div');
+  box.className = 'crate-cover';
+  var img = document.createElement('img');
+  img.loading = 'lazy';
+  img.alt = r.artist + ', ' + r.a;
+  img.addEventListener('error', function() { box.replaceWith(drawnRecord(r)); });
+  img.src = r.photo;
+  box.appendChild(img);
+  return box;
+}
 
 function drawnRecord(r) {
   var disc = document.createElement('div');
@@ -385,7 +398,7 @@ function crateItem(r) {
   add('crate-item-side', r.b ? 'A: ' + r.a : r.a);
   if (r.b) add('crate-item-side', 'B: ' + r.b);
   add('crate-item-label', r.size + '" · ' + r.label);
-  if (r.discogs && crateCovers[r.id]) {
+  if (!r.photo && r.discogs && crateCovers[r.id]) {
     var credit = document.createElement('a');
     credit.className = 'crate-item-credit';
     credit.href = discogsPage(r);
