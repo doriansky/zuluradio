@@ -9,6 +9,9 @@
   --groove: #4a3728;
   --vinyl: #0d0b09;
   --red: #c0392b;
+  --red-text: #ee7566;
+  --soft: #c4b39b;   /* secondary text */
+  --muted: #ab9980;  /* hints and small labels */
   --green: #27ae60;
 }
 
@@ -76,9 +79,9 @@ header {
 .logo span { color: var(--cream); font-style: italic; }
 
 .tagline {
-  font-size: 0.62rem;
-  letter-spacing: 0.25em;
-  color: #7a6a55;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
   text-transform: uppercase;
   margin-top: 3px;
 }
@@ -87,7 +90,7 @@ header {
   font-family: 'Playfair Display', serif;
   font-style: italic;
   font-size: 1.15rem;
-  color: #7a6a55;
+  color: var(--muted);
   letter-spacing: 0.06em;
   text-align: center;
 }
@@ -96,10 +99,10 @@ header {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.65rem;
-  letter-spacing: 0.2em;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--red);
+  color: var(--red-text);
   opacity: 0;
   transition: opacity 0.4s;
 }
@@ -161,6 +164,61 @@ header {
   gap: 28px;
 }
 
+/* Turntable plus the text that goes with it: side by side off air */
+.deck, .stage-info { display: flex; flex-direction: column; align-items: center; gap: 28px; }
+.deck { width: 100%; }
+.off-air header, .off-air .main { grid-template-columns: 1fr; }
+.off-air .header-chat, .off-air .vu-meter, .off-air .track-info, .off-air .start-btn { display: none; }
+.off-air .stage { border-right: none; gap: 56px; }
+.off-air .deck { flex-direction: row; justify-content: center; gap: clamp(40px, 7vw, 110px); }
+.off-air .stage-info { align-items: flex-start; gap: 20px; }
+.off-air .stage-links { align-items: center; }
+body:not(.off-air) .picks, body:not(.off-air) .record-label { display: none; }
+
+.crate-open {
+  min-height: 46px;
+  padding: 0 24px;
+  background: none;
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  color: var(--amber-light);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.crate-open:hover { background: rgba(200,119,42,0.15); }
+.off-air .crate-open { background: var(--amber); color: var(--black); }
+.off-air .crate-open:hover { background: var(--amber-light); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--amber-light); outline-offset: 2px; }
+
+/* A few records from the Crate (off air) */
+.picks { width: 100%; max-width: 1080px; }
+.picks-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.picks-title { font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 1.5rem; }
+.picks-list { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 20px; }
+.pick { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.pick-art { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
+.pick-art .crate-cover { width: 100%; height: 100%; }
+.pick-art .crate-disc.size-10 { width: 87%; height: 87%; }
+.pick-art .crate-disc.size-7 { width: 72%; height: 72%; }
+.pick-open {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: none;
+  border: none;
+  color: var(--cream);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.pick-open:hover { color: var(--amber-light); }
+.pick-open span { font-size: 0.8125rem; color: var(--soft); }
+
 /* VINYL RECORD */
 .record-container {
   position: relative;
@@ -210,6 +268,18 @@ header {
   pointer-events: none;
 }
 
+.record-label {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Playfair Display', serif;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--cream);
+}
+.record-label span { display: block; font-style: italic; }
+
 /* TONEARM */
 .tonearm {
   position: absolute;
@@ -254,8 +324,8 @@ header {
 /* TRACK INFO */
 .track-info { text-align: center; }
 .now-playing {
-  font-size: 0.6rem;
-  letter-spacing: 0.3em;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--amber);
   margin-bottom: 6px;
@@ -268,26 +338,34 @@ header {
   margin-bottom: 4px;
 }
 .track-artist {
-  font-size: 0.75rem;
-  color: #7a6a55;
+  font-size: 0.8125rem;
+  color: var(--muted);
   letter-spacing: 0.15em;
 }
 
-/* COUNTDOWN */
-.countdown { text-align: center; }
-.countdown-label {
-  font-size: 0.6rem;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: #7a6a55;
-  margin-bottom: 6px;
+/* NEXT SHOW (off air) */
+.countdown-label { font-size: 0.875rem; color: var(--amber-light); }
+.next-show {
+  font-family: 'Playfair Display', serif;
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.4vw, 3.5rem);
+  line-height: 1.1;
+  margin-top: 6px;
 }
-.countdown-timer {
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 1.1rem;
-  color: var(--amber);
-  letter-spacing: 0.1em;
+.next-show-date { font-size: 0.9375rem; color: var(--soft); margin-top: 8px; }
+.countdown-timer { display: flex; gap: 10px; margin: 24px 0; }
+.countdown-timer div {
+  width: 76px;
+  padding: 10px 0;
+  border: 1px solid #3a2a18;
+  border-radius: 4px;
+  background: #120f0b;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  text-align: center;
 }
+.countdown-timer span { display: block; font-size: 1.7rem; line-height: 1.3; color: var(--amber-light); }
+.next-show-text { max-width: 44ch; font-size: 0.9375rem; line-height: 1.6; }
 .countdown.hidden { display: none !important; }
 
 /* TECHNICS START BUTTON — centered over the record label */
@@ -303,19 +381,20 @@ header {
     0 3px 10px rgba(0,0,0,0.8),
     inset 0 1px 2px rgba(255,255,255,0.04),
     inset 0 -1px 3px rgba(0,0,0,0.6);
-  color: #4a3a2a;
+  color: var(--muted);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.52rem;
+  font-size: 1rem;
   font-weight: 500;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.08em;
   cursor: not-allowed;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
   z-index: 10;
 }
 
 .start-btn:not(:disabled) {
-  border-color: var(--amber-dim);
-  color: var(--amber);
+  border-color: var(--amber-light);
+  background: radial-gradient(circle at 40% 35%, var(--amber-light), var(--amber));
+  color: var(--black);
   cursor: pointer;
   box-shadow:
     0 3px 10px rgba(0,0,0,0.8),
@@ -339,9 +418,10 @@ header {
     inset 0 2px 5px rgba(0,0,0,0.7);
 }
 
-.start-btn.playing {
+.start-btn.playing:not(:disabled) {
+  background: radial-gradient(circle at 40% 35%, #3a2410, #1e1208);
   border-color: var(--red);
-  color: var(--red);
+  color: var(--red-text);
   box-shadow:
     0 3px 10px rgba(0,0,0,0.8),
     0 0 18px rgba(192,57,43,0.25),
@@ -357,9 +437,9 @@ header {
   width: 200px;
 }
 .volume-label {
-  font-size: 0.6rem;
-  letter-spacing: 0.25em;
-  color: #7a6a55;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
 }
 #volumeSlider {
   flex: 1;
@@ -369,8 +449,8 @@ header {
 
 /* STATUS */
 .status-msg {
-  font-size: 0.7rem;
-  color: #7a6a55;
+  font-size: 0.8125rem;
+  color: var(--muted);
   letter-spacing: 0.1em;
   min-height: 1.2em;
   text-align: center;
@@ -389,10 +469,10 @@ header {
   gap: 14px;
 }
 .admin-title {
-  font-size: 0.65rem;
-  letter-spacing: 0.25em;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--amber-dim);
+  color: var(--amber);
 }
 .admin-fields { display: flex; flex-direction: column; gap: 8px; }
 .admin-input {
@@ -401,7 +481,7 @@ header {
   border-radius: 4px;
   color: var(--cream);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   padding: 8px 12px;
   outline: none;
 }
@@ -415,7 +495,7 @@ header {
   border: none;
   border-radius: 4px;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: 0.1em;
   cursor: pointer;
@@ -423,7 +503,7 @@ header {
 }
 .btn-golive:hover { background: var(--amber-light); }
 .admin-section { display: flex; flex-direction: column; gap: 8px; }
-.admin-hint { font-size: 0.65rem; color: #7a6a55; line-height: 1.5; letter-spacing: 0.03em; }
+.admin-hint { font-size: 0.75rem; color: var(--muted); line-height: 1.5; letter-spacing: 0.03em; }
 .admin-hint code { color: var(--amber); }
 .admin-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .btn-rec {
@@ -433,10 +513,10 @@ header {
   border-radius: 4px;
   color: var(--cream);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
-.btn-rec:hover { border-color: var(--red); color: var(--red); }
+.btn-rec:hover { border-color: var(--red); color: var(--red-text); }
 
 /* CHAT PANEL */
 .chat-panel {
@@ -456,9 +536,9 @@ header {
   font-style: italic;
 }
 .chat-subtitle {
-  font-size: 0.6rem;
-  letter-spacing: 0.2em;
-  color: #5a4a3a;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
   margin-top: 3px;
   text-transform: uppercase;
 }
@@ -474,20 +554,20 @@ header {
 }
 .chat-message { display: flex; flex-direction: column; gap: 2px; }
 .msg-header { display: flex; align-items: baseline; gap: 8px; }
-.msg-nick { font-size: 0.7rem; color: var(--amber); font-weight: 500; }
+.msg-nick { font-size: 0.8125rem; color: var(--amber); font-weight: 500; }
 .msg-nick.member::before { content: '◉ '; }
-.msg-time { font-size: 0.6rem; color: #4a3a2a; }
+.msg-time { font-size: 0.75rem; color: var(--muted); }
 .msg-delete {
   margin-left: auto;
   background: none;
   border: none;
-  color: #5a4a3a;
-  font-size: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
   cursor: pointer;
 }
-.msg-delete:hover { color: var(--red); }
-.msg-body { font-size: 0.8rem; color: var(--cream); line-height: 1.5; }
-.msg-system { font-size: 0.7rem; color: #5a4a3a; font-style: italic; }
+.msg-delete:hover { color: var(--red-text); }
+.msg-body { font-size: 0.875rem; color: var(--cream); line-height: 1.5; }
+.msg-system { font-size: 0.8125rem; color: var(--muted); font-style: italic; }
 .msg-sticker { font-size: 2rem; line-height: 1; }
 .msg-sticker img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; }
 
@@ -535,7 +615,7 @@ header {
   border-radius: 4px;
   color: var(--amber);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   padding: 5px 10px;
   outline: none;
   width: 160px;
@@ -545,9 +625,9 @@ header {
 .account-link {
   background: none;
   border: none;
-  color: #a89580;
+  color: var(--soft);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -561,7 +641,7 @@ header {
   border-radius: 4px;
   color: var(--cream);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   padding: 8px 10px;
   outline: none;
   resize: none;
@@ -623,7 +703,7 @@ header {
   background: #0f0c09;
   border: 1px solid #3a2a18;
   border-radius: 4px;
-  color: #7a6a55;
+  color: var(--muted);
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -643,10 +723,10 @@ header {
   border-bottom: 2px solid transparent;
   padding: 6px 4px;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.2em;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #7a6a55;
+  color: var(--muted);
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
@@ -668,15 +748,15 @@ header {
   color: var(--cream);
 }
 .nav-text {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--cream);
   line-height: 1.6;
 }
-.nav-text.nav-placeholder { color: #a89580; }
+.nav-text.nav-placeholder { color: var(--soft); }
 .nav-hint {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
-  color: #5a4a3a;
+  color: var(--muted);
 }
 .past-shows-list { display: flex; flex-direction: column; }
 .past-show-item {
@@ -687,13 +767,13 @@ header {
   border-bottom: 1px solid #2a2018;
 }
 .past-show-date {
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
-  color: #7a6a55;
+  color: var(--muted);
 }
-.past-show-title { font-size: 0.85rem; color: var(--cream); }
+.past-show-title { font-size: 0.9375rem; color: var(--cream); }
 .past-show-link {
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.1em;
   color: var(--amber);
   text-decoration: none;
@@ -701,7 +781,7 @@ header {
 .past-show-link:hover { color: var(--amber-light); }
 .nav-link-list { display: flex; flex-direction: column; gap: 10px; }
 .nav-link {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   letter-spacing: 0.05em;
   color: var(--amber);
   text-decoration: none;
@@ -709,7 +789,7 @@ header {
 .nav-link:hover { color: var(--amber-light); }
 
 .account-block { display: flex; flex-direction: column; gap: 12px; }
-.account-block .nav-hint { color: #a89580; letter-spacing: 0.03em; }
+.account-block .nav-hint { color: var(--soft); letter-spacing: 0.03em; }
 .account-btn { flex: none; align-self: flex-start; padding: 10px 18px; }
 
 /* THE CRATE */
@@ -721,15 +801,15 @@ header {
   background: none;
   border: 1px solid #2a2018;
   border-radius: 4px;
-  color: #a89580;
+  color: var(--soft);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 .crate-size:hover { color: var(--cream); }
 .crate-size.active { border-color: var(--amber); color: var(--amber-light); }
 .crate-label-select { flex: 1; min-width: 0; }
-.crate-count { font-size: 0.7rem; color: #a89580; }
+.crate-count { font-size: 0.8125rem; color: var(--soft); }
 .crate-list { list-style: none; }
 .crate-item {
   display: grid;
@@ -754,12 +834,12 @@ header {
 }
 .crate-disc.size-10 { width: 66px; height: 66px; }
 .crate-disc.size-7 { width: 54px; height: 54px; }
-.crate-item-credit { font-size: 0.6rem; color: #7a6a55; justify-self: start; }
+.crate-item-credit { font-size: 0.75rem; color: var(--muted); justify-self: start; }
 .crate-item-credit:hover { color: var(--amber-light); }
-.crate-credit { letter-spacing: 0.03em; color: #7a6a55; }
-.crate-item-artist { font-size: 0.85rem; color: var(--cream); }
-.crate-item-side { font-size: 0.75rem; line-height: 1.5; color: #c9bba5; }
-.crate-item-label { font-size: 0.65rem; letter-spacing: 0.05em; color: #a89580; }
+.crate-credit { letter-spacing: 0.03em; color: var(--muted); }
+.crate-item-artist { font-size: 0.9375rem; color: var(--cream); }
+.crate-item-side { font-size: 0.8125rem; line-height: 1.5; color: #c9bba5; }
+.crate-item-label { font-size: 0.75rem; letter-spacing: 0.05em; color: var(--soft); }
 
 /* ZULU POINTS AND REQUESTS */
 .stage-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 20px; }
@@ -773,13 +853,13 @@ header {
   gap: 6px 12px;
   padding: 10px 0;
   border-bottom: 1px solid #2a2018;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--cream);
   overflow-wrap: anywhere;
 }
 .request-text { flex: 1 1 180px; }
-.request-note { font-size: 0.68rem; color: #a89580; }
+.request-note { font-size: 0.8125rem; color: var(--soft); }
 .request-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .request-btn {
   padding: 6px 10px;
@@ -788,14 +868,14 @@ header {
   border-radius: 4px;
   color: var(--amber-light);
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 .request-btn:hover { border-color: var(--amber); }
 .request-btn:disabled { opacity: 0.5; cursor: default; }
 .crate-item .request-actions { align-items: center; margin-top: 4px; }
 .admin-subtitle { margin-top: 10px; }
-.admin-members { font-size: 0.75rem; color: var(--cream); }
+.admin-members { font-size: 0.8125rem; color: var(--cream); }
 .admin-members summary { cursor: pointer; padding: 6px 0; }
 
 /* RESPONSIVE */
@@ -803,13 +883,22 @@ header {
   .motto { display: none; }
   .header-stage { min-height: 76px; }
 }
+@media (max-width: 960px) {
+  .off-air .deck { flex-direction: column; gap: 24px; }
+  .off-air .stage-info { align-items: center; }
+  .off-air .countdown { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .off-air .stage-links { flex-direction: column; }
+  .picks-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 768px) {
+  /* iPhones zoom in on fields with text under 16px */
+  .admin-input, .nick-input, .msg-input { font-size: 1rem; }
   header { grid-template-columns: 1fr auto; }
   .header-stage { padding: 12px 16px; }
   .header-chat { padding: 12px 16px 12px 0; border-left: none; }
   .logo-block { left: 16px; }
   .logo { font-size: 1.4rem; letter-spacing: 0.08em; }
-  .tagline { font-size: 0.55rem; letter-spacing: 0.12em; }
+  .tagline { font-size: 0.75rem; letter-spacing: 0.12em; }
   .menu-trigger { right: 14px; }
   .main { grid-template-columns: 1fr; }
   .stage { padding: 24px 20px; }
@@ -819,6 +908,9 @@ header {
   .nav-content { padding: 20px 16px; }
 }
 @media (max-width: 440px) {
+  .countdown-timer { gap: 8px; margin: 18px 0; }
+  .countdown-timer div { width: 70px; }
+  .picks-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* The turntable is drawn at 380px: shrink it, and take back the empty space */
   .record-container { transform: scale(0.76); margin: -46px; }
 }
