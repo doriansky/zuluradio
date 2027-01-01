@@ -7,11 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=9"></script>
+  <script src="js/config.js?v=10"></script>
 </head>
-<body>
+<body class="off-air">
 
   <header>
     <div class="header-stage">
@@ -37,36 +37,57 @@
   <div class="main">
 
     <div class="stage">
-      <div class="record-container">
-        <div class="record" id="record"></div>
-        <div class="tonearm" id="tonearm"></div>
-        <button class="start-btn" id="startBtn" disabled><span class="start-btn-label">START</span></button>
+      <div class="deck">
+        <div class="record-container">
+          <div class="record" id="record"></div>
+          <div class="record-label" aria-hidden="true">Zulu<span>Radio</span></div>
+          <div class="tonearm" id="tonearm"></div>
+          <button class="start-btn" id="startBtn" disabled><span class="start-btn-label">START</span></button>
+        </div>
+
+        <div class="stage-info">
+          <div class="vu-meter" id="vuMeter"></div>
+
+          <div class="track-info" id="trackInfo">
+            <div class="now-playing" id="nowPlayingLabel" style="display:none">Now Playing</div>
+            <div class="track-title" id="trackTitle">ZuluRadio</div>
+            <div class="track-artist" id="trackArtist">Sunday Sessions</div>
+          </div>
+
+          <div class="countdown" id="countdown">
+            <div class="countdown-label">Next show</div>
+            <h1 class="next-show" id="nextShowTitle"></h1>
+            <p class="next-show-date" id="nextShowNote"></p>
+            <div class="countdown-timer" role="timer">
+              <div><span id="cdDays">-</span>days</div>
+              <div><span id="cdHours">-</span>hours</div>
+              <div><span id="cdMinutes">-</span>min</div>
+              <div><span id="cdSeconds">-</span>sec</div>
+            </div>
+            <p class="next-show-text">Live from the turntable every Sunday. Until then, have a look through the record crate.</p>
+          </div>
+
+          <div class="stage-links">
+            <button class="crate-open" id="crateOpenBtn">Browse the Crate</button>
+            <button class="account-link" id="pointsBtn" style="display:none"></button>
+          </div>
+
+          <div class="volume-row" id="volumeRow" style="display:none">
+            <span class="volume-label">VOL</span>
+            <input type="range" min="0" max="1" step="0.01" value="0.8" id="volumeSlider">
+          </div>
+
+          <div class="status-msg" id="statusMsg"></div>
+        </div>
       </div>
 
-      <div class="vu-meter" id="vuMeter"></div>
-
-      <div class="track-info" id="trackInfo">
-        <div class="now-playing" id="nowPlayingLabel" style="display:none">Now Playing</div>
-        <div class="track-title" id="trackTitle">ZuluRadio</div>
-        <div class="track-artist" id="trackArtist">Sunday Sessions</div>
-      </div>
-
-      <div class="countdown" id="countdown">
-        <div class="countdown-label">Next show in</div>
-        <div class="countdown-timer" id="countdownTimer">--d --h --m --s</div>
-      </div>
-
-      <div class="stage-links">
-        <button class="account-link" id="pointsBtn" style="display:none"></button>
-        <button class="account-link" id="crateOpenBtn">Browse the record crate</button>
-      </div>
-
-      <div class="volume-row" id="volumeRow" style="display:none">
-        <span class="volume-label">VOL</span>
-        <input type="range" min="0" max="1" step="0.01" value="0.8" id="volumeSlider">
-      </div>
-
-      <div class="status-msg" id="statusMsg"></div>
+      <section class="picks" id="picks" aria-labelledby="picksTitle" hidden>
+        <div class="picks-head">
+          <h2 class="picks-title" id="picksTitle">From the Crate</h2>
+          <button class="request-btn" id="picksShuffleBtn">Show me others</button>
+        </div>
+        <ul class="picks-list" id="picksList"></ul>
+      </section>
 
       <div class="admin-panel" id="adminPanel" style="display:none">
         <div class="admin-title">Broadcast Controls</div>
@@ -240,6 +261,6 @@
   </div>
 
   <audio id="remoteAudio" autoplay></audio>
-  <script src="js/app.js?v=9"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

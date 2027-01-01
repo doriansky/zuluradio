@@ -4,6 +4,7 @@ const CFG = window.ZULU_CONFIG || {};
 const RECORDS_URL = 'data/records.json?v=4'; // raise the number when the file changes
 const SHOW_DAY = 0;      // 0 = Sunday
 const SHOW_HOUR_UTC = 20;
+const PICKS = 6;         // records shown under the turntable while off air
 const REQUEST_COST = 60; // shown to listeners; the real price is in supabase/points.sql
 const CHAT_HISTORY = 50; // messages loaded when the page opens
 const EMOJI_STICKERS = ['🎵','🎶','🎸','🎺','🎷','🥁','🎹','🎻','🎤','🎧',
@@ -14,11 +15,12 @@ const NOUNS      = ['Needle','Groove','Platter','Wax','Tone','Signal','Fader','E
 
 // ── STATE ────────────────────────────────────────────────────────
 let isLive = false;
-let crateRecords = null;    // loaded the first time the Crate is opened
+let crateRecords = null;    // loaded when the page opens
 let crateLoading = false;
 let crateCovers = {};       // record id → Discogs picture address
 let coversLoadedAt = 0;
 let crateSize = '';
+let pickedIds = [];         // the records shown under the turntable while off air
 let isPlaying = false;
 let streamUrl = null;
 let stationTitle = '';   // metadata sent by BUTT, via AzuraCast
@@ -64,7 +66,15 @@ const trackTitle    = document.getElementById('trackTitle');
 const trackArtist   = document.getElementById('trackArtist');
 const nowPlayingLbl = document.getElementById('nowPlayingLabel');
 const countdownEl   = document.getElementById('countdown');
-const countdownTimer= document.getElementById('countdownTimer');
+const nextShowTitle = document.getElementById('nextShowTitle');
+const nextShowNote  = document.getElementById('nextShowNote');
+const cdDays        = document.getElementById('cdDays');
+const cdHours       = document.getElementById('cdHours');
+const cdMinutes     = document.getElementById('cdMinutes');
+const cdSeconds     = document.getElementById('cdSeconds');
+const picksEl       = document.getElementById('picks');
+const picksList     = document.getElementById('picksList');
+const picksShuffleBtn = document.getElementById('picksShuffleBtn');
 const statusMsg     = document.getElementById('statusMsg');
 const volumeRow     = document.getElementById('volumeRow');
 const volumeSlider  = document.getElementById('volumeSlider');
@@ -121,6 +131,9 @@ buildVuMeter();
 buildStickerPicker();
 initNickname();
 startCountdown();
+loadCrate();
+loadCovers();
+setInterval(loadCovers, 61 * 60000); // pictures may be at most 6 hours old
 pollNowPlaying();
 subscribeToShowState();
 subscribeToChat();
@@ -149,17 +162,25 @@ function nextShowDate() {
 function startCountdown() {
   function tick() {
     if (isLive) return;
-    const diff = nextShowDate() - Date.now();
-    if (diff <= 0) { countdownTimer.textContent = 'Starting soon…'; return; }
-    const d = Math.floor(diff / 86400000);
-    const h = Math.floor((diff % 86400000) / 3600000);
-    const m = Math.floor((diff % 3600000) / 60000);
-    const s = Math.floor((diff % 60000) / 1000);
-    countdownTimer.textContent =
-      d + 'd ' + String(h).padStart(2,'0') + 'h ' + String(m).padStart(2,'0') + 'm ' + String(s).padStart(2,'0') + 's';
+    const next = nextShowDate();
+    const diff = next - Date.now();
+    renderNextShow(next);
+    cdDays.textContent = Math.floor(diff / 86400000);
+    cdHours.textContent = Math.floor((diff % 86400000) / 3600000);
+    cdMinutes.textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+    cdSeconds.textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
   }
   tick();
   setInterval(tick, 1000);
+}
+
+// The day and time of the show on the visitor's own clock.
+function renderNextShow(next) {
+  const day = next.toLocaleDateString('en-GB', { weekday: 'long' });
+  const date = next.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  const time = next.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  nextShowTitle.textContent = day + ', ' + time;
+  nextShowNote.textContent = date + ', your local time (' + SHOW_HOUR_UTC + ':00 UTC)';
 }
 
 // ── LIVE STATE (AzuraCast) ───────────────────────────────────────
@@ -194,6 +215,7 @@ function pollNowPlaying() {
 function onAirOn() {
   if (isLive) return;
   isLive = true;
+  document.body.classList.remove('off-air');
   document.title = '● ZuluRadio — ON AIR';
   liveBadge.classList.add('visible');
   countdownEl.classList.add('hidden');
@@ -205,6 +227,7 @@ function onAirOn() {
 
 function onAirOff() {
   isLive = false;
+  document.body.classList.add('off-air');
   document.title = 'ZuluRadio';
   liveBadge.classList.remove('visible');
   countdownEl.classList.remove('hidden');
@@ -304,6 +327,7 @@ function loadCrate() {
       labels.forEach(function(label) { crateLabel.add(new Option(label, label)); });
       crateRecords = records;
       renderCrate();
+      shufflePicks();
       loadRequests(); // requests only store the record's id
     })
     .catch(function(err) {
@@ -323,6 +347,7 @@ function loadCovers() {
     crateCovers = {};
     res.data.forEach(function(c) { crateCovers[c.record_id] = c.image_url; });
     renderCrate();
+    renderPicks();
   });
 }
 
@@ -398,17 +423,77 @@ function crateItem(r) {
   add('crate-item-side', r.b ? 'A: ' + r.a : r.a);
   if (r.b) add('crate-item-side', 'B: ' + r.b);
   add('crate-item-label', r.size + '" · ' + r.label);
-  if (!r.photo && r.discogs && crateCovers[r.id]) {
-    var credit = document.createElement('a');
-    credit.className = 'crate-item-credit';
-    credit.href = discogsPage(r);
-    credit.target = '_blank';
-    credit.rel = 'noopener';
-    credit.textContent = 'Data provided by Discogs';
-    li.appendChild(credit);
-  }
+  addDiscogsCredit(li, r);
   li.appendChild(requestControls(r));
   return li;
+}
+
+// Discogs asks for this link wherever one of its pictures is shown.
+function addDiscogsCredit(li, r) {
+  if (r.photo || !r.discogs || !crateCovers[r.id]) return;
+  var credit = document.createElement('a');
+  credit.className = 'crate-item-credit';
+  credit.href = discogsPage(r);
+  credit.target = '_blank';
+  credit.rel = 'noopener';
+  credit.textContent = 'Data provided by Discogs';
+  li.appendChild(credit);
+}
+
+// ── FROM THE CRATE (under the turntable while off air) ───────────
+function shufflePicks() {
+  // Leave out the records on screen, so every click shows new ones.
+  var pool = crateRecords.filter(function(r) { return pickedIds.indexOf(r.id) === -1; });
+  pickedIds = [];
+  while (pickedIds.length < PICKS && pool.length) {
+    pickedIds.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+  }
+  renderPicks();
+}
+
+function renderPicks() {
+  if (!crateRecords) return;
+  picksList.replaceChildren.apply(picksList, pickedIds.map(function(id) {
+    return pickItem(crateRecords.find(function(r) { return r.id === id; }));
+  }));
+  picksEl.hidden = !pickedIds.length;
+}
+
+function pickItem(r) {
+  var li = document.createElement('li');
+  li.className = 'pick';
+  var art = document.createElement('div');
+  art.className = 'pick-art';
+  art.appendChild(coverElement(r));
+  var open = document.createElement('button');
+  open.className = 'pick-open';
+  open.append(r.artist);
+  [r.a, r.size + '" · ' + r.label].forEach(function(text) {
+    var line = document.createElement('span');
+    line.textContent = text;
+    open.appendChild(line);
+  });
+  open.addEventListener('click', function() { openRecord(r); });
+  li.append(art, open);
+  addDiscogsCredit(li, r);
+  return li;
+}
+
+// Opens the Crate on one record, where it can be requested.
+function openRecord(r) {
+  crateSearch.value = r.artist + ' ' + r.a;
+  crateLabel.value = '';
+  setCrateSize('');
+  openCrate();
+}
+
+function setCrateSize(size) {
+  crateSize = size;
+  crateSizes.forEach(function(b) {
+    b.classList.toggle('active', b.dataset.size === size);
+    b.setAttribute('aria-pressed', String(b.dataset.size === size));
+  });
+  renderCrate();
 }
 
 function renderNavSchedule() {
@@ -1148,15 +1233,9 @@ function bindEvents() {
   crateSearch.addEventListener('input', renderCrate);
   crateLabel.addEventListener('change', renderCrate);
   crateSizes.forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      crateSize = btn.dataset.size;
-      crateSizes.forEach(function(b) {
-        b.classList.toggle('active', b === btn);
-        b.setAttribute('aria-pressed', String(b === btn));
-      });
-      renderCrate();
-    });
+    btn.addEventListener('click', function() { setCrateSize(btn.dataset.size); });
   });
+  picksShuffleBtn.addEventListener('click', shufflePicks);
 
   chatAccountBtn.addEventListener('click', openAccount);
   pointsBtn.addEventListener('click', openAccount);
